@@ -56,7 +56,7 @@ import kotlinx.coroutines.*
 @Composable internal fun DanmakuPanel053(m:PtvModel,close:()->Unit){
  val a=m.addons;val context=LocalContext.current;val scope=rememberCoroutineScope()
  var pendingFocus by remember{mutableStateOf("")};val focusers=remember{mutableMapOf<String,FocusRequester>()}
- var areaValue by remember{mutableIntStateOf(m.config.number("danmaku_area",50))};var travelValue by remember{mutableIntStateOf(m.config.number("danmaku_travel_percent",100))};var enabledValue by remember{mutableStateOf(m.config.flag("danmaku_enabled",true))}
+ var areaValue by remember{mutableIntStateOf(m.config.number("danmaku_area",50))};var travelValue by remember{mutableIntStateOf(m.config.number("danmaku_travel_percent",100))};val enabledValue=remember(m.preferencesRevision){m.config.flag("danmaku_enabled",true)}
  LaunchedEffect(pendingFocus){if(pendingFocus.isNotBlank()){withFrameNanos{};delay(60);runCatching{focusers[pendingFocus]?.requestFocus()}}}
  val local=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)scope.launch{try{val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)!!.use{MediaText053.bounded(it,5_000_000)}};require(bytes.size<=5_000_000);a.localDanmaku(bytes)}catch(_:Exception){m.message("弹幕导入失败或文件过大")}}}
  Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false)){
@@ -70,7 +70,7 @@ import kotlinx.coroutines.*
   ){
    // Header + primary quick controls
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-    Text("弹幕设置",color=Color.White,fontSize=18.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+    Text("弹幕设置 · 全局",color=Color.White,fontSize=18.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
     Text(
      if(a.danmaku.isNotEmpty())"已加载 ${a.danmaku.size} 条" else a.danmakuStatus.ifBlank{"弹弹play 开放弹幕网络"},
      color=if(a.danmaku.isNotEmpty())PcGreen else PcAccent,
@@ -83,7 +83,7 @@ import kotlinx.coroutines.*
     horizontalArrangement=Arrangement.spacedBy(10.dp),
     verticalAlignment=Alignment.CenterVertically
    ){
-    PcChip(if(enabledValue)"● 弹幕已启用"else"○ 弹幕已关闭",enabledValue,{val next=!enabledValue;enabledValue=next;m.settingChanged("danmaku_enabled",next);if(next&&a.danmaku.isEmpty())a.searchDanmaku(force=true)})
+    PcChip(if(enabledValue)"● 弹幕已启用"else"○ 弹幕已关闭",enabledValue,{m.settingChanged("danmaku_enabled",!enabledValue)})
     PcChip("↻ 重新匹配弹幕",false,{a.searchDanmaku(force=true)})
     if(a.danmakuStatus.isNotBlank())Text(a.danmakuStatus,color=Color(0xFFCBD5E1),fontSize=11.sp,maxLines=2,modifier=Modifier.weight(1f))
    }

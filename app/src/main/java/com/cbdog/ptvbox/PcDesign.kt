@@ -37,20 +37,46 @@ val PcGradient=Brush.horizontalGradient(listOf(Color(0xff695de8),Color(0xff9842d
 @Composable fun PendingBadge(){Text("未上映",fontSize=11.sp,color=Color(0xfff1b4e8),modifier=Modifier.background(Brush.horizontalGradient(listOf(Color(0xdd713151),Color(0xdd4b2877))),RoundedCornerShape(5.dp)).border(1.dp,Color(0xffba6fd8),RoundedCornerShape(5.dp)).padding(6.dp,3.dp))}
 fun Work.isUpcoming(today:LocalDate=LocalDate.now()):Boolean=releaseStatus=="NOT_YET_RELEASED"||runCatching{LocalDate.parse(releaseDate.take(10))>today}.getOrDefault((year.toIntOrNull()?:0)>today.year)
 fun Work.releaseLabel():String=runCatching{val d=LocalDate.parse(releaseDate.take(10));"上映于${d.year}年${d.monthValue}月${d.dayOfMonth}日"}.getOrDefault("")
-@Composable fun PcRatings(w:Work,compact:Boolean=true,links:Map<String,Work?>?=null,tmdbConfigured:Boolean=true,primary:String="douban",secondary:Boolean=true){val c=LocalCinema.current;Row(Modifier.fillMaxWidth().background(c.surface.copy(alpha=.94f),RoundedCornerShape(4.dp)).padding(if(compact)6.dp else 12.dp),horizontalArrangement=Arrangement.SpaceBetween){
-    for(p in if(secondary)listOf(primary,if(primary=="douban")"tmdb"else"douban")else listOf(primary)){val known=links?.containsKey(p)==true;val data=if(known)links?.get(p)else w.takeIf{it.provider==p&&(p!="douban"||w.kind!="tv"||w.season==w.catalogSeason)};val matched=data!=null&&(p!="tmdb"||tmdbConfigured);val color=if(matched){if(p=="douban")PcGreen else PcCyan}else Color(0xff948c89).copy(alpha=.55f)
-        Box(Modifier.weight(1f).height(if(compact)20.dp else 26.dp),contentAlignment=Alignment.Center){
-            Text("${if(p=="douban")"豆瓣"else"TMDB"} ${if(matched)data?.rating?:"-" else "-"}",color=color,maxLines=1,softWrap=false,lineHeight=if(compact)18.sp else 24.sp,fontSize=if(compact)11.sp else 15.sp,fontWeight=if(matched)FontWeight.Medium else FontWeight.Normal)
+@Composable fun PcRatings(w:Work,compact:Boolean=true,links:Map<String,Work?>?=null,tmdbConfigured:Boolean=true,primary:String="douban",secondary:Boolean=true){
+    val c=LocalCinema.current
+    val mutedRating=Color(0xff948c89).copy(alpha=.55f)
+    if(compact){
+        val p1=primary;val p2=if(primary=="douban")"tmdb"else"douban"
+        fun resolve(p:String):Pair<String,Color>{
+            val known=links?.containsKey(p)==true
+            val data=if(known)links?.get(p)else w.takeIf{it.provider==p&&(p!="douban"||w.kind!="tv"||w.season==w.catalogSeason)}
+            val matched=data!=null&&(p!="tmdb"||tmdbConfigured)
+            val color=if(matched){if(p=="douban")PcGreen else PcCyan}else mutedRating
+            return "${if(p=="douban")"豆瓣"else"TMDB"} ${if(matched)data?.rating?:"-" else "-"}" to color
+        }
+        val (t1,c1)=resolve(p1)
+        val (t2,c2)=if(secondary)resolve(p2)else "" to mutedRating
+        Row(Modifier.fillMaxWidth().height(26.dp).background(c.surface,RoundedCornerShape(4.dp)).padding(horizontal=6.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
+            Text(t1,color=c1,maxLines=1,softWrap=false,fontSize=11.sp)
+            if(secondary)Text(t2,color=c2,maxLines=1,softWrap=false,fontSize=11.sp)
+        }
+        return
+    }
+    Row(Modifier.fillMaxWidth().background(c.surface.copy(alpha=.94f),RoundedCornerShape(4.dp)).padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){
+        for(p in if(secondary)listOf(primary,if(primary=="douban")"tmdb"else"douban")else listOf(primary)){val known=links?.containsKey(p)==true;val data=if(known)links?.get(p)else w.takeIf{it.provider==p&&(p!="douban"||w.kind!="tv"||w.season==w.catalogSeason)};val matched=data!=null&&(p!="tmdb"||tmdbConfigured);val color=if(matched){if(p=="douban")PcGreen else PcCyan}else mutedRating
+            Box(Modifier.weight(1f).height(26.dp),contentAlignment=Alignment.Center){
+                Text("${if(p=="douban")"豆瓣"else"TMDB"} ${if(matched)data?.rating?:"-" else "-"}",color=color,maxLines=1,softWrap=false,lineHeight=24.sp,fontSize=15.sp,fontWeight=if(matched)FontWeight.Medium else FontWeight.Normal)
+            }
         }
     }
-}}
+}
 @Composable fun PcProgress(fraction:Float,modifier:Modifier=Modifier){Box(modifier.fillMaxWidth().height(3.dp).background(LocalCinema.current.border)){Box(Modifier.fillMaxWidth(fraction.coerceIn(0f,1f)).fillMaxHeight().background(PcAccent))}}
 @Composable fun PcEmpty(title:String,description:String){Column(Modifier.fillMaxWidth().background(LocalCinema.current.surface,RoundedCornerShape(10.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(title,color=LocalCinema.current.text,fontSize=18.sp);Text(description,color=LocalCinema.current.muted,fontSize=13.sp)}}
 
 /** Restore only when the stable card is attached. A new user direction cancels a pending restore. */
 @Composable fun workFocus(m:PtvModel,w:Work,row:String):Modifier{
-    val requester=remember(w.key,row){FocusRequester()};var attached by remember{mutableStateOf(false)}
-    LaunchedEffect(m.restoreFocus,attached){if(attached&&m.restoreFocus=="$row|${w.key}"){withFrameNanos{};if(m.restoreFocus=="$row|${w.key}")runCatching{requester.requestFocus()}}}
-    return Modifier.focusRequester(requester).onGloballyPositioned{attached=true}.onFocusChanged{if(it.isFocused){m.focusRow=row;m.focusWork=w.key;if(m.restoreFocus=="$row|${w.key}")m.restoreFocus=""}}
+    val target="$row|${w.key}"
+    val needRestore=m.restoreFocus==target
+    val requester=if(needRestore)remember(target){FocusRequester()}else null
+    if(needRestore&&requester!=null){
+        LaunchedEffect(target){withFrameNanos{};if(m.restoreFocus==target)runCatching{requester.requestFocus()}}
+    }
+    return Modifier.then(if(requester!=null)Modifier.focusRequester(requester)else Modifier)
+        .onFocusChanged{if(it.isFocused){m.focusRow=row;m.focusWork=w.key;if(m.restoreFocus==target)m.restoreFocus=""}}
 }
 

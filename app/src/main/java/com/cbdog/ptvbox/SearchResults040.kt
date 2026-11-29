@@ -55,10 +55,18 @@ internal object SearchFilter060 {
             val shownRows=visibleAll.take(localLimit)
             val canLoadMore=shownRows.size<visibleAll.size||(m.searchFilterGenre056.isNotBlank()&&m.searchFilterMore056)
             fun loadMore(){if(shownRows.size<visibleAll.size)localLimit+=20 else m.loadMoreFilterSearch056()}
-            LazyVerticalGrid(GridCells.Adaptive(112.dp),state=grid,modifier=Modifier.pagedDown051(grid,shownRows.map{it.key},{m.focusWork.takeIf{m.focusRow=="search"}},m.busy,canLoadMore,::loadMore),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                items(shownRows,key={it.key}){CinemaPoster(m,it,"search")}
-                if(canLoadMore)item(span={GridItemSpan(maxLineSpan)}){MoreHint051(m.busy,true,::loadMore)}
-            }
+            NativePosterWall104(
+                m=m,
+                works=shownRows,
+                rowTag="search",
+                modifier=Modifier.weight(1f).fillMaxWidth(),
+                columns=5,
+                loading=m.busy,
+                hasMore=canLoadMore,
+                onLoadMore=::loadMore,
+                loadingText="正在加载下一页片单…",
+                footerContent=if(!canLoadMore&&!m.busy&&shownRows.isNotEmpty()){{MoreHint051(false,false){}}}else null
+            )
         }
     }
 }

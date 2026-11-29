@@ -28,6 +28,7 @@ fun PtvModel.bulkEnable(rows:List<Site>,enabled:Boolean){
     var filter by rememberSaveable{mutableStateOf("")} // "", "good", "bad", or group name
     var updates by remember{mutableStateOf(false)}
     var routes by remember{mutableStateOf(false)}
+    var tvBoxManager by remember{mutableStateOf(false)}
     var routeType by rememberSaveable{mutableStateOf(ContentRouteType.CN_TV)}
     val all=m.availableSites
     val scoreRev=m.siteScoresRevision
@@ -56,6 +57,7 @@ fun PtvModel.bulkEnable(rows:List<Site>,enabled:Boolean){
                 Text("站点 · ${all.size}个",color=c.text,fontSize=20.sp,fontWeight=FontWeight.SemiBold)
                 Text("启用 $enabledCount · 好站 $goodCount · 差站 $badCount · 按评分降序（有源+1 / 待扫+0.5 / 无源-1）",color=c.muted,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
+            if(m.tvBoxRepos104.isNotEmpty())SiteHeaderAction103("TVBOX 源"){tvBoxManager=true}
             SiteHeaderAction103("分类选源"){routes=true}
             SiteHeaderAction103("检测当前"){m.checkSites(rows)}
             SiteHeaderAction103("更新 / 回退"){updates=true}
@@ -93,7 +95,7 @@ fun PtvModel.bulkEnable(rows:List<Site>,enabled:Boolean){
         }
         LazyVerticalGrid(
             columns=GridCells.Fixed(3),
-            modifier=Modifier.weight(1f),
+            modifier=Modifier.weight(1f).trapFocusEdges104(down=true,right=true),
             horizontalArrangement=Arrangement.spacedBy(8.dp),
             verticalArrangement=Arrangement.spacedBy(7.dp),
             contentPadding=PaddingValues(2.dp,2.dp,6.dp,12.dp)
@@ -173,6 +175,7 @@ fun PtvModel.bulkEnable(rows:List<Site>,enabled:Boolean){
             }
         }
     }
+    if(tvBoxManager)TvBoxManagerDialog104(m){tvBoxManager=false}
     if(updates)Dialog({updates=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
         Column(Modifier.widthIn(max=860.dp).fillMaxWidth(.9f).heightIn(max=530.dp).background(c.surface,RoundedCornerShape(12.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             PcSection("更新源配置","先预览变更，再确认激活；失败与取消均保留现用源")

@@ -21,7 +21,7 @@ import androidx.tv.material3.Text
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 
-@Composable internal fun RemoteConfiguration(m:PtvModel,section:String="remote"){
+@Composable internal fun RemoteConfiguration(m:PtvModel,section:String="remote",entryFocus104:FocusRequester?=null){
     val context=LocalContext.current
     val c=LocalCinema.current
     val closeFocus=remember{FocusRequester()}
@@ -46,14 +46,14 @@ import com.google.zxing.qrcode.QRCodeWriter
         if(m.remoteUrl.isBlank()){
             Text("同一WiFi下扫码配置；会话10分钟有效，仅扫码设备可写入。",color=c.muted,fontSize=13.sp)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Action(if(started)"正在生成二维码…"else"点击扫码",{if(!started){started=true;autoFocusClose=true;m.startRemoteConfig()}})
+                Action(if(started)"正在生成二维码…"else"点击扫码",{if(!started){started=true;autoFocusClose=true;m.startRemoteConfig()}},if(entryFocus104!=null)Modifier.focusRequester(entryFocus104)else Modifier)
             }
         }else{
             val paired=m.remoteUrl+"&page="+if(section=="remote")"configuration"else section
             val qr=remember(paired){remoteQrBitmap(paired)}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(18.dp),verticalAlignment=androidx.compose.ui.Alignment.Top){
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action("关闭二维码",m::stopRemoteConfig,Modifier.focusRequester(closeFocus))
+                    Action("关闭二维码",m::stopRemoteConfig,Modifier.focusRequester(closeFocus).then(if(entryFocus104!=null)Modifier.focusRequester(entryFocus104)else Modifier))
                     Action(
                         m.remoteUrl.substringBefore('#'),
                         {runCatching{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(paired)))}.onFailure{m.message("此设备未安装可打开链接的浏览器")}},

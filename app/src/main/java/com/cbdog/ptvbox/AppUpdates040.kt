@@ -6,9 +6,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.tv.material3.Text
@@ -18,7 +21,30 @@ import java.io.File
 import java.security.MessageDigest
 import org.json.JSONObject
 
-data class AppUpdate040Info(val version:String,val codeHint:String,val assetUrl:String,val digest:String,val filename:String,val notes:String)
+data class AppUpdate040Info(val version:String,val codeHint:String,val assetUrl:String,val digest:String,val filename:String,val notes:String,val publishedAt:String=""){
+    fun publishedAtDisplay():String = formatUpdateTime104(publishedAt)
+}
+internal fun formatUpdateTime104(iso:String):String {
+    if(iso.isBlank())return "未知"
+    return runCatching{
+        val instant=java.time.Instant.parse(iso.trim())
+        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(java.time.ZoneId.systemDefault()).format(instant)
+    }.getOrElse{iso.take(16).replace('T',' ')}
+}
+internal fun isNewerRelease104(remoteTag:String,currentVersion:String):Boolean {
+    fun parse(raw:String):Pair<List<Int>,Boolean>{
+        val clean=raw.trim().removePrefix("v").removePrefix("V")
+        val pre=clean.contains('-')
+        val nums=clean.substringBefore('-').split('.').map{it.toIntOrNull()?:0}
+        return List(3){i->nums.getOrElse(i){0}} to pre
+    }
+    val (rNums,rPre)=parse(remoteTag)
+    val (cNums,cPre)=parse(currentVersion)
+    for(i in 0 until 3){
+        if(rNums[i]!=cNums[i])return rNums[i]>cNums[i]
+    }
+    return cPre&&!rPre
+}
 class AppUpdates040(private val context:Context,private val db:Library){
     val cache=File(context.cacheDir,"updates").apply{mkdirs()}
     private fun headers():Map<String,String>{val token=db.secrets.read("source_update_token");return if(token.isBlank())emptyMap()else mapOf("Authorization" to "Bearer $token")}
@@ -32,7 +58,7 @@ class AppUpdates040(private val context:Context,private val db:Library){
             val text=Net.text(sums.getString("url"),headers()+mapOf("Accept" to "application/octet-stream"));digest=text.lineSequence().map{it.trim().split(Regex("\\s+"),limit=2)}.firstOrNull{it.size==2&&it[1].removePrefix("*")==filename}?.first().orEmpty()
         }
         require(digest.matches(Regex("[a-fA-F0-9]{64}"))){"版本校验格式无效"}
-        return AppUpdate040Info(root.optString("tag_name"),root.optString("id"),asset.getString("url"),digest.lowercase(),filename,root.optString("body"))
+        return AppUpdate040Info(root.optString("tag_name"),root.optString("id"),asset.getString("url"),digest.lowercase(),filename,root.optString("body"),root.optString("published_at"))
     }
     fun cached(info:AppUpdate040Info)=File(cache,"${info.digest}.apk")
     fun validate(file:File,info:AppUpdate040Info,checkActive:()->Unit={}):String {
@@ -87,5 +113,34 @@ class AppUpdates040(private val context:Context,private val db:Library){
             Action("保存安装包到文件夹",{runCatching{export.launch(info?.filename?:"Ptvbox-update.apk")}.onFailure{status="此电视未提供文件选择器"}})
         }
         if(savedUri!=null)Action("定位下载文件",{runCatching{locate.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/vnd.android.package-archive").putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,savedUri))}.onFailure{status="请在系统文件管理器打开刚才所选目录"}})
+    }
+}
+
+@Composable internal fun StartupUpdateDialog104(m:PtvModel){
+    val info=m.startupUpdatePrompt104?:return
+    val c=LocalCinema.current
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest={m.dismissStartupUpdate104()},
+        properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)
+    ){
+        Column(
+            androidx.compose.ui.Modifier.widthIn(max=560.dp).fillMaxWidth(.82f)
+                .background(c.surface,androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                .border(1.dp,PcAccent.copy(alpha=.6f),androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                .padding(22.dp),
+            verticalArrangement=Arrangement.spacedBy(12.dp)
+        ){
+            PcSection("发现新版本")
+            Text("最新版本：${info.version}（当前：${BuildConfig.VERSION_NAME}）",color=c.text,fontSize=15.sp)
+            Text("更新时间：${info.publishedAtDisplay()}",color=PcAccent,fontSize=13.sp)
+            if(info.notes.isNotBlank()){
+                Text(info.notes.trim(),color=c.muted,fontSize=12.5.sp,maxLines=4,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Action("前往更新",{m.openUpdateSettings104()})
+                Action("取消",{m.dismissStartupUpdate104()})
+                Action("不再提示该版本",{m.ignoreStartupUpdateVersion104(info.version)})
+            }
+        }
     }
 }

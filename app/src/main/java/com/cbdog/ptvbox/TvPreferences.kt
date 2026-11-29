@@ -37,6 +37,13 @@ class TvPreferences(val context:Context){
     val speed get()=1f
     val background get()=flag("background_playback")
     val incognito get()=flag("incognito")
+    val episodeDetailsDefaultExpanded get()=flag("episode_details_default_expanded",false)
+    fun episodeDetailsExpanded():Boolean = when(text("episode_details_last_expanded","")){
+        "1"->true
+        "0"->false
+        else->episodeDetailsDefaultExpanded
+    }
+    fun setEpisodeDetailsExpanded(expanded:Boolean){set("episode_details_last_expanded",if(expanded)"1"else"0")}
     fun groupPriority(group:String)=number("priority_$group",if(group=="私人订阅")0 else if(group=="默认点播")1 else 2)
     fun sorted(sites:List<Site>)=sites.sortedBy{groupPriority(it.group)}
 }

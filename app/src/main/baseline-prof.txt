@@ -1,0 +1,13 @@
+# Hot startup, Home, Detail, Focus, LazyGrid, and Coil paths for install-time AOT (speed-profile)
+HSPLcom/cbdog/ptvbox/**;->**(**)**
+PLcom/cbdog/ptvbox/**;->**(**)**
+Lcom/cbdog/ptvbox/**;
+HSPLandroidx/compose/runtime/**;->**(**)**
+HSPLandroidx/compose/ui/**;->**(**)**
+HSPLandroidx/compose/foundation/**;->**(**)**
+HSPLandroidx/compose/foundation/lazy/**;->**(**)**
+HSPLandroidx/compose/foundation/lazy/grid/**;->**(**)**
+HSPLandroidx/tv/material3/**;->**(**)**
+HSPLcoil3/**;->**(**)**
+HSPLokhttp3/**;->**(**)**
+HSPLkotlinx/coroutines/**;->**(**)**

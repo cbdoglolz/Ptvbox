@@ -53,13 +53,45 @@ internal fun InputButton(
     content:@Composable RowScope.()->Unit
 ){
     val latestClick by rememberUpdatedState(onClick)
-    val latestLong by rememberUpdatedState(onLongClick);val scope=rememberCoroutineScope();var held by remember{mutableStateOf<Job?>(null)};var fired by remember{mutableStateOf(false)};val base=LocalViewConfiguration.current;val viewConfig=remember(base,onLongClick!=null,longPressMillis){object:androidx.compose.ui.platform.ViewConfiguration by base{override val longPressTimeoutMillis=if(onLongClick!=null)longPressMillis else base.longPressTimeoutMillis}}
-    DisposableEffect(Unit){onDispose{held?.cancel()}}
-    val keys=if(onLongClick!=null)Modifier.onFocusChanged{if(!it.hasFocus)held?.cancel()}.onPreviewKeyEvent{e->if(enabled&&e.nativeKeyEvent.keyCode in listOf(23,66,160)){if(e.type==KeyEventType.KeyDown&&e.nativeKeyEvent.repeatCount==0){fired=false;held?.cancel();held=scope.launch{delay(longPressMillis);fired=true;latestLong?.invoke()}};if(e.type==KeyEventType.KeyUp){held?.cancel();if(!fired)latestClick()};true}else false}else Modifier
     val interactions=remember{MutableInteractionSource()}
+    val actualColors=colors?:ptvButtonColors(Color.Transparent,LocalCinema.current.text)
+    val actualScale=scale?:ButtonDefaults.scale(1f,1.015f,.99f)
+    val focusBorder=ButtonDefaults.border(focusedBorder=Border(BorderStroke(1.5.dp,PtvFocusBorder),0.dp,RoundedCornerShape(focusRadius)))
+    val noGlow=ButtonDefaults.glow(focusedGlow=Glow.None)
+    if(onLongClick==null){
+        val pointer=if(enabled)Modifier.pointerInput(Unit){
+            detectTapGestures(
+                onTap={latestClick()},
+                onPress={position->
+                    val press=PressInteraction.Press(position)
+                    var released=false
+                    interactions.emit(press)
+                    try{released=tryAwaitRelease()}
+                    finally{interactions.tryEmit(if(released)PressInteraction.Release(press)else PressInteraction.Cancel(press))}
+                }
+            )
+        }else Modifier
+        Button(
+            onClick=onClick,
+            modifier=modifier.then(pointer),
+            enabled=enabled,
+            scale=actualScale,
+            glow=noGlow,
+            border=focusBorder,
+            colors=actualColors,
+            shape=shape,
+            contentPadding=contentPadding,
+            interactionSource=interactions,
+            content=content
+        )
+        return
+    }
+    val latestLong by rememberUpdatedState(onLongClick);val scope=rememberCoroutineScope();var held by remember{mutableStateOf<Job?>(null)};var fired by remember{mutableStateOf(false)};val base=LocalViewConfiguration.current;val viewConfig=remember(base,longPressMillis){object:androidx.compose.ui.platform.ViewConfiguration by base{override val longPressTimeoutMillis=longPressMillis}}
+    DisposableEffect(Unit){onDispose{held?.cancel()}}
+    val keys=Modifier.onFocusChanged{if(!it.hasFocus)held?.cancel()}.onPreviewKeyEvent{e->if(enabled&&e.nativeKeyEvent.keyCode in listOf(23,66,160)){if(e.type==KeyEventType.KeyDown&&e.nativeKeyEvent.repeatCount==0){fired=false;held?.cancel();held=scope.launch{delay(longPressMillis);fired=true;latestLong?.invoke()}};if(e.type==KeyEventType.KeyUp){held?.cancel();if(!fired)latestClick()};true}else false}
     val pointer=if(enabled)Modifier.pointerInput(Unit){
         detectTapGestures(
-            onTap={latestClick()},onLongPress=if(onLongClick!=null){{latestLong?.invoke()}}else null,
+            onTap={latestClick()},onLongPress={latestLong?.invoke()},
             onPress={position->
                 val press=PressInteraction.Press(position)
                 var released=false
@@ -69,14 +101,13 @@ internal fun InputButton(
             }
         )
     }else Modifier
-    val actualColors=colors?:ptvButtonColors(Color.Transparent,LocalCinema.current.text)
     CompositionLocalProvider(LocalViewConfiguration provides viewConfig){Button(
         onClick=onClick,
         modifier=modifier.then(keys).then(pointer),
         enabled=enabled,
-        scale=scale?:ButtonDefaults.scale(1f,1.015f,.99f),
-        glow=ButtonDefaults.glow(focusedGlow=Glow(PtvFocusGlow,5.dp)),
-        border=ButtonDefaults.border(focusedBorder=Border(BorderStroke(1.5.dp,PtvFocusBorder),0.dp,RoundedCornerShape(focusRadius))),
+        scale=actualScale,
+        glow=noGlow,
+        border=focusBorder,
         colors=actualColors,
         shape=shape,
         contentPadding=contentPadding,

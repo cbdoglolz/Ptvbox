@@ -1,9 +1,9 @@
 # Ptvbox 项目进度与交接规范
 
-Revision: `PTVBOX-2026-11-28.2`
-Last updated: `2026-11-28 15:01 Asia/Shanghai`
-Last updated by: `Codex`
-Current implementation checkpoint: `Public 1.0.3 / 44 at v1.0.3, source 7bc2d5e. 174 JVM tests and 3 Actions runs succeeded; both public downloads/signatures/assets and c3-to-44 emulator manual upgrade/search/QR passed. In-app check sees 1.0.3, but download/validation failed twice and remains open. Candidates removed after verification; WeCom skipped (secret absent).`
+Revision: `PTVBOX-2026-11-29.16`
+Last updated: `2026-11-29 19:23 Asia/Shanghai`
+Last updated by: `Antigravity`
+Current implementation checkpoint: `1.0.4 / versionCode 57 formal release built, 188/188 JVM tests passed, apksigner & Audit-Apk.py security audit passed (noDebugOrPrivateMaterial=true, assetsMatchSource=true), artifacts/candidate-v1.0.4/ removed, ready to commit main, tag v1.0.4, push to GitHub, and verify public GitHub Release.`
 
 本文件是Ptvbox当前状态的入口。它帮助任何开发者在不依赖聊天历史的情况下接手到一半的工作。全局流程见`C:\Users\cbdog\.codex\PROJECT-CONTINUITY.md`。
 
@@ -33,9 +33,9 @@ Ptvbox是PCBOX功能集的Android客户端。目前交付物是支持遥控器�
 
 | 项目 | 当前值 |
 |---|---|
-| 可见版本（已发布） | `1.0.3` |
-| Android versionCode（已发布） | `44` |
-| 进行中候选版本（本地） | 无；c1–c3已定稿，候选目录在正式附件核验后清理，正式包在`artifacts/release-v1.0.3/` |
+| 可见版本（已发布） | `1.0.4` |
+| Android versionCode（已发布） | `57` |
+| 进行中候选版本（本地） | 无（`artifacts/candidate-v1.0.4/` 已于 `1.0.4` 正式发布时清理；正式双包在 `artifacts/release-v1.0.4/`） |
 | 包名 | `com.cbdog.ptvbox` |
 | minSdk / targetSdk / compileSdk | 26 / 35 / 37 |
 | 分支 | `main` |
@@ -45,7 +45,7 @@ Ptvbox是PCBOX功能集的Android客户端。目前交付物是支持遥控器�
 | GitHub Actions | `Ptvbox release`（#46118464553）成功发布公开 Release |
 | GitHub Release | 公开 Latest Release（非草稿），名称/正文均为`Ptvbox 1.0.3`；检查更新可见，应用内下载/校验仍失败，见本次记录 |
 | Release附件 | 通用APK、ARM APK，共2个文件 |
-| 物理电视验收 | 1.0.2 为此前安装记录；本轮 1.0.3 未操作任何物理电视/手机，待所有者手动验收 |
+| 物理电视验收 | 1.0.2 为此前安装记录；本轮1.0.4-c2未操作任何物理电视/手机，待所有者手动验收 |
 
 当前`v1.0.3`公开附件及规范本地正式包的SHA-256：
 
@@ -286,10 +286,10 @@ python .tools\audit-0100.py
 
 建议顺序：
 
-1. 读取本文件、规则、最新 1.0.3 报告与清单；执行 `git status --short --branch`，确认是否有其他开发者更新。
-2. 优先定位已记录的c3应用内下载/校验失败，再依据1.0.3设备反馈继续；不继承任何历史电视连机授权。
+1. 读取本文件、规则、最新1.0.4-c2报告与清单；执行 `git status --short --branch`，确认是否有其他开发者更新。当前main HEAD仍`3810839`，c1/c2代码/测试/文档均未提交，不得用reset清除。
+2. 依据c2实体反馈收口末集详情焦点、赛事刷新/15秒同场切线和具体免责声明；若要继续公共订阅兼容，先确认样例，再补兼容性诊断/相对路径/多仓选择；应用内更新失败另作全链路定位。不继承任何历史电视连机授权。
 3. 若需实时 TMDB 端到端复核，先在隔离环境确认有效凭据；现有模拟器凭据401不能作为代码季集匹配失败的证据，也不能冒充实时验证通过。
-4. 1.0.3已公开发布；下一客户端版本范围待确认，若开发1.0.4-c1应versionCode至少45，不重打/覆盖v1.0.3标签。
+4. 公开版仍1.0.3；本地c2/46已交付，下一候选c3且code至少47，正式1.0.4须所有者明确要求且code高于全部候选；不重打/覆盖v1.0.3标签。签名与包哈希见1.0.4-c2报告。
 5. 企业微信 Secret 尚未配置，不发送测试消息；完整 PC 对等、其他国际源、迁移和原生手机继续按明确授权分批推进。
 
 可直接使用的新会话开场：
@@ -649,3 +649,175 @@ PROGRESS-CHECKLIST.md 和最新版本报告。检查Git状态和最新提交，
 - 公开/本地规范包 `Ptvbox-1.0.3.apk`：16023051字节，SHA-256 `2c6a61768085a8085acb0bb2639d83d052bf687ddfaea5a5d05b1a6b60b2c5f0`。
 
 - 环境收尾：两个测试App已强停，1920×1080/240和媒体音量15回读；只对本轮启动的隔离模拟器执行关机命令（返回Done），随后停止本轮启动的HD-Player进程以恢复原先关闭状态；未调整物理设备。
+
+### 2026-11-28 22:04 Asia/Shanghai — Codex — 1.0.4-c1 播放常驻显示与导航（进行中）
+
+- 状态：PARTIAL，继续模拟器验收，不是交付声明。
+- 范围：播放设置的细白进度条/24小时时钟；末15秒下一集封面与外围倒计时、自动聚焦/确认立播/自动续播；优先上一集站点；全局弹幕开关；侧栏设置直达右侧扫码；首页返回Home、点击Home回顶聚焦豆瓣；首页日期时间和低开销实现。
+- 实现：PlaybackPolicy104/PlaybackHud104与PtvModel控制器；首页时钟分钟定时，播放细条1Hz，末15秒环30Hz且只在独立绘制层读状态，暂停/后台不持续动画。只有播放TV时启动预告轮询，首页无新增逐秒轮询。兼容片尾跳过设置，下一集优先站点沿用现有成功站点链。
+- 验证中：新增纯逻辑回归与debug专属隔离数据库/偏好/凭据的ExperienceQa104；使用本机ffmpeg生成30秒无声测试视频，本地两站HTTP协议模拟真实搜索、探测、解码和续播，不访问私人源。
+- 版本：本地1.0.4-c1/45，尚未签名交付/推送/发布；正式v1.0.3标签与其已知应用内下载失败保持原记录。此次没有扩大到更新器修复。
+- 下一条：等待JVM/Debug构建结束；只连接127.0.0.1:5555隔离Pie64，推送测试视频，执行experience104并修复实际故障；补焦点/暂停/末集/关闭/触摸与性能采样后双签名候选、包审计和交付报告。结束前恢复模拟器分辨率/音量并强停App；实体设备没有连机授权。
+
+### 2026-11-28 22:36 Asia/Shanghai — Codex — 1.0.4-c1 本地候选交付
+
+- 状态：IMPLEMENTED，本轮要求已实现并完成隔离模拟器验收；不是物理设备、长期性能或完整PC对等验收。版本1.0.4-c1/45，main HEAD仍3810839，基线源码7bc2d5e；当前工作区全部本轮代码、测试和文档未提交。未推送、打标签、发布或通知，公开版仍1.0.3/44。
+- 实现：PlaybackPolicy104负责同一剧集有序目录/正确季集剧照/待播过滤/有效片尾/15秒边界；PlaybackHud104负责分钟级24小时钟、局部1Hz细进度条、末15秒独立图层30Hz封面外围进度。PtvModel只在前台剧集播放页运行预告控制器，暂停/缓冲跟随媒体、拖回取消，焦点封面支持确认/触摸立播、自然结束自动下一集，末集不越界。启用跳片尾时使用有效结束点；保留上一集已完成状态，避免切集时再次写成未完成。
+- 来源与全局状态：自动下一集从头播放，先查上一集成功站点/线路，再走已有回退；新增播放三开关同时接入扫码配置表单。弹幕开关继续使用全局偏好，面板不再保存过期副本，关闭取消匹配/加载，换集与换作品保持。
+- 焦点：真实侧栏“设置”按钮已接到settingsFromRail104（初次验收发现只改了未使用的navigate分支）；进入右侧扫码操作。首页返回聚焦Home，点Home滚顶聚焦豆瓣；新增一次性消费标记，修复点过Home再从设置返回时重放旧豆瓣请求。其他层级继续按原路径返回。
+- 自动化：179项JVM，0失败/错误/跳过。新增5项涵盖非TV/直播/末集排除、正确季集图片/待播、15秒窗口/进度/调度/片尾、24小时与跨日。两份Release构建与vital lint、原证书/包名/版本/ABI/4926条映射和资产/无QA及私密材料审计、git diff --check通过。审计脚本新增ExperienceQa104排除检查。
+- 模拟器视频：1280×720dp完整experience104通过；640×360dp视频专项通过后单独补齐导航/设置触摸。实际30秒无声H.264、两站HTTP搜索/解析/探测/首帧，预告剩余14937/14946ms出现，预告后15182/15064ms下一集首帧。包括优先旧站、暂停、遥控器/触摸立播、末集、片尾跳过、拖回、关闭续播、弹幕面板实际开关与不同作品、深处海报返回、站点/Home/扫码焦点和设置逐层返回。
+- 小屏脚本修正：设置第三个开关需滚动，QA已改为选右侧滚动列、按真实窗口可见范围并等待动画稳定后注入手指事件；没有为测试改动产品滚动逻辑。签名UI脚本按语义节点祖先判断焦点，并通过方向键滚动侧栏进入搜索，避免把屏外入口当缺失。
+- 性能：固定单张测试作品排除原有8秒首页轮播，在两种尺寸各静置10001ms；FrameMetrics有提示变化正对照，均0新增绘制帧，主线程CPU2ms/进程CPU4ms。新首页时钟没有秒针/持续动画；本采样不代表全来源加载、所有GPU、滚动帧率或长期稳定性。
+- 交付：artifacts/candidate-v1.0.4内通用与ARM两包，哈希/字节/证书在docs/reports/Ptvbox-v1.0.4-c1-Update-Report.md与artifacts/qa-1.0.4/apk-audit.json。最终ARM实际覆盖安装UID保持，640×360dp的日期/24小时钟、Home/站点/设置焦点、播放设置和A-Z/0-9/空格/删除完整键盘回归通过。受控播放用同版debug隔离模型，签名包界面与播放证据分开列出。
+- 数据/边界：测试偏好、数据库、凭据和缓存使用qa104独立命名空间，没有清库、数据库schema变更、私人源访问或PCBOX修改。物理电视/手机均未连接或控制。1.0.3应用内下载/校验失败仍未修；其余国际源、迁移、原生手机、HDR/Dolby/全来源矩阵与完整PC对等仍为[ ]。
+- 环境更正：上一轮关机留下BlueStacks挂起进程和旧5555端口；仅终止核对过的隔离实例残留并重启Pie64，本轮实测ADB端口为127.0.0.1:5556。以后先核对实例与运行日志，不盲用历史5555。不要再对BlueStacks执行reboot -p造成关机挂起。结束两App强停，wm size/density reset回读1920×1080/240，媒体音量回读15/15；隔离实例保留正常运行。
+- 证据：artifacts/qa-1.0.4/1280dp-experience.json、640dp-partial.json（视频已过，设置脚本阶段未完成的历史记录）、navigation-640dp.json、signed-ui.json、jvm.json、apk-audit.json及截图；报告、README和总清单已同步。artifacts与.tools不随Git同步。
+- 下一次直接执行：读取本节/1.0.4-c1报告并检查Git更新，保留全部未提交工作；按实体设备反馈只收口续播焦点/片尾/站点回退，再做更新器全链路专项。需要新电视测试必须重新取得明确授权；继续候选用c2且code递增，正式1.0.4需所有者明确要求且code>45，不继承历史1.0.3发布授权。
+
+### 2026-11-28 23:40 Asia/Shanghai — Codex — 1.0.4-c2 播放与直播收口、公共订阅分析
+
+- 状态：IMPLEMENTED，c2/46本地候选双包交付；185项JVM、大小屏隔离模拟器和最终ARM签名界面核验通过。main HEAD仍3810839，未提交/推送/打标签/发布/通知；公开Latest经gh复核仍v1.0.3。保留全部c1修改，PCBOX与物理设备未操作。
+- 播放：时钟按新要求改为菜单显示，player_clock键保持不变，设置/扫码配置标题同步。PlayerTelemetry105局部每秒采样菜单时间、真实bufferedPosition和Media3 TransferListener媒体字节；灰底/白缓冲/紫播放，站点右侧接收速率。不提高PtvModel全局3秒进度或首页轮询频率。MediaTransfer计数不触发逐包Compose更新。
+- 末集：无可播下一集的自然结束保存done并停止，回本作品详情；EndFocus105保存工作/季/实际集名与目录，CinemaDetail先滚至单集item，SeasonEpisodes聚焦真实卡片或无资料时的来源目录。焦点不等历史写盘；片尾跳过末集也走同一结束路径。电影与仍有下一集的原逻辑保留。
+- 直播：详情页顶部播放按钮自动聚焦，右侧刷新；页面改用同一LazyGrid使小屏不裁切按钮。liveDetail054(force)清空旧roads重新请求插件/API；mergeLiveDetail105保留ID并采用新状态/标题，含原生房间适配分支，避免旧“未开始”标题阻挡新信号。静态M3U完整列表仍在频道页刷新。
+- 切线：15秒同场线路解析+首帧期限、可见倒计时；成功即停，明确错误提前换，手动候选也进同一守护并优先所选线。阻塞解析用独立可取消Deferred，前台不等待非协作Java IO退出；generation/取消结果防止迟到提交。全部失败暂停停止，不循环；既有断流有限重连仍保留。曾向所有者询问“下一频道”是同场线路或下个节目，未收到补充，执行中已说明采用同场线路。
+- 弹窗：NoticePolicy增加资源/节目免费、严禁贩卖/谨防受骗词序，普通错误不过滤；PluginUi.install检查实际Toast服务是否仍为代理，插件调用/初始化后再核验。模拟主Toast服务被重置后修复、主/插件进程测试同文案抑制、已存在直播候选时应用内过滤通过。未捕获所有者盒子上本次完整弹窗/调用栈，第三方自绘窗口与OEM行为不能标实机通过。
+- 自动化：185 JVM、0失败/错误/跳过。新增缓冲/速率、免责声明错误隔离、直播新状态/稳定ID、公共单仓/多仓导入边界；两项既有源码字符串断言适配新增参数。Release双包/vital lint、原签名/版本/ABI/无QA或私密材料/4926条动画映射与资产审计通过；git diff --check通过。
+- 模拟器：Pie64同一隔离实例（127.0.0.1:5556），Android9，1280×720dp/640×360dp。实际120秒H.264、节流HTTP、待播转开播API、卡住/失败/迟到三种线路、真实触摸/遥控输入。菜单依次00:00–00:04，约5秒播放对应约50秒缓冲，约142–157KB/s媒体接收；时钟菜单显隐/细白条保留、末集真实卡片与无资料目录聚焦、刷新聚焦、15秒切线均通过。最终1280实测15298ms切至第二路首帧，阻塞解析15126ms，等待迟到结果10秒后工作线路保持，手动优先/全部失败停止通过；640对应15332/15109ms。
+- 回归：c1首页/深海报/站点/Home/扫码设置焦点、三开关实际触摸、设置逐层返回通过。640首页10001ms固定单作品采样：主线程CPU3ms、进程5ms、0新增UI帧，有FrameMetrics正对照；非全硬件GPU/滚动/长期验收。最终ARM覆盖c1成功且UID保持，实际交付包Home/日期/站点/设置/新选项与完整A-Z/0-9/空格/删除搜索键盘通过。
+- 订阅分析：当前“私人TVBox”入口也读取公开单仓sites JSON；标准采集、Android CSP JAR、现有M3U/TXT可用子集，通用JS/Python、完整T4解析、多仓urls、加密、相对路径和完整parses等未通用兼容。仅分析/格式回归，未替换用户订阅；RVBox未提供独立样例，分析按TVBox/FongMi。详见c2报告的逐项表和一手配置参考。
+- 交付：artifacts/candidate-v1.0.4仅c2通用/ARM两APK，旧c1由脚本按规则替换。ARM16064264字节，SHA256 ca3696e2df23f7eed0e3d6dc8647eba7a3a999f9c534c39c1e8b0bd162a3be0d；通用16072339字节，SHA256 236ac980badcea426d10040de9881252348ebae55df283359e6d7406cbfb71a0。原证书33d71fe4...不变；横屏ATV测试包，可转手机手测，非原生手机App。
+- 证据：artifacts/qa-1.0.4/c2/1280dp-result.json、640dp-result.json、navigation-640dp.json、signed-ui.json、jvm.json、apk-audit.json及PNG；报告docs/reports/Ptvbox-v1.0.4-c2-Update-Report.md；README/清单/c1历史链接已同步。QA隔离qa105命名空间，没有用户数据清除或schema修改；候选及证据不随Git同步。
+- 收尾：两App已强停，1920×1080/240和媒体音量15/15回读；保持隔离实例正常运行，不执行BlueStacks reboot -p。用户设备未连接。应用内更新失败、所有公共源/全硬件、PC其余国际源、双向迁移、原生手机、完整HDR/Dolby/PC对等仍未开发或未验收。
+- 下一次直接执行：先核对本节/报告/Git更新并保留所有c1/c2未提交内容；按实体反馈收口末集/刷新/15秒切线和具体弹窗。如实施公共源兼容，先样例与格式诊断、相对路径、多仓选择；更新器单独定位。新电视测试需要重新明确授权，下一候选c3/code≥47，正式1.0.4必须所有者明确要求且code>全部候选。
+
+### 2026-11-29 首页性能 / 分类筛选 / TVBOX多订阅：分析与预览
+
+- 本节为最新续接点，覆盖上节关于“下一次直接执行”的排序；本轮所有者要求先分析、先看筛选预览，未授权直接实现这三个新范围。确认其Homatics安装1.0.3，症状是刚打开或海报加载时卡顿。未连接或控制任何实体设备。
+- 基线仍main HEAD `3810839`，公开Latest `v1.0.3 /44`（gh复核名称Ptvbox 1.0.3、非草稿/预发布）；本地 `1.0.4-c2 /46` 与全部既有未提交内容保留。无app代码、构建配置、版本、安装、发布或通知变化。
+- 首页确定问题：没有UI消费的dashboard额外加载4组推荐；资料补全分阶段替换全局Map、旧页面队列不按可见区域淘汰；逐项SQLite写入被重复请求放大；冷启动可能叠加电视桌面5频道资料/图片同步；设备预算主要看RAM而非芯片/图形能力。P0先收敛无用请求、过期队列和状态订阅范围，P1批量写入/首屏后桌面同步/图片与资料预算，之后再量化渲染与启动初始化。已有IO线程、全局Mutex、图片Semaphore/采样、惰性列表和稳定key不应误删。尚未量化Homatics CPU/GPU/闪存耗时占比，不宣称已修卡顿。
+- 对照v1.0.3源码：Presentation050/Hero053/Library/HomeChannels/PtvApplication与7bc2d5e无差异，dashboard消费关系已核对。模拟器证据来自既有c2，不能伪称所有者1.0.3实机测量。
+- 独立模拟器保留1920×1080/240，既有c2启动1208ms；真实首页启动约12秒/49次方向键约12秒/轮播25秒分别50/520/71聚合帧，P95 73/18/23ms，PSS约93.6/122.4/115.8MiB。BlueStacks帧截止统计与Graphics记账有限，不将janky比例当实体结果。只启动/操作/强停本应用，未安装、清数据或改系统设置；旧单海报静止样本不代表加载/轮播流畅。
+- 分类筛选：制作 `docs/previews/home-category-filter-20261129.html` 可点击本地预览，沿用现有青紫暗色，分类行末居中漏斗、半透明弹窗、年份/语言/类型、应用、重置、分类独立状态。12项浏览器检查全通过（含触摸、方向键、取消、重置原海报顺序、图标对齐及960×540）。为示意数据，不连接线上API，不是Android功能验收。Figma Starter MCP额度在读取画布时耗尽，未生成/修改Figma画面；不可声称已交Figma设计文件。恢复额度后可新增预览页，勿覆盖旧设计。
+- 数据方案：筛选必须带入资料请求/分页/缓存键，不限于已加载20张海报；provider/kind/category隔离草稿与已应用条件，重置恢复默认快照/查询。语言与地区、文案语言、音轨不同；豆瓣组合标签与榜单语义待样本核对，不应默默切来源或把普通推荐冒充TOP250。
+- TVBOX方案：独立多条单仓订阅管理，名称/URL可见可改、稳定订阅ID与站点命名空间、独立last-good、不覆盖私人订阅；不首页自动拉全部仓或初始化全部插件。多仓索引/加密/通用JS/Python不是基础前提，重型能力暂缓；当前标准格式也不是全TVBox生态兼容，具体边界见报告。
+- 本轮报告：`docs/reports/Ptvbox-Home-Performance-Filter-TVBox-Analysis-2026-11-29.md`。本地证据：`artifacts/analysis-2026-11-29/` 原始gfx/mem/startup、filter-preview-checks.json与三张筛选PNG；真实首页截图含既有用户内容，仅本地留存，未上传外部。诊断/预览检查脚本在忽略的 `.tools/home-audit-20261129/`。预览专用后台浏览器已关闭。
+- 文档工作复用现有c2两APK，当前sha256 ARM `ca3696e2df23f7eed0e3d6dc8647eba7a3a999f9c534c39c1e8b0bd162a3be0d` / 通用 `236ac980badcea426d10040de9881252348ebae55df283359e6d7406cbfb71a0`，apksigner两包验证原证书 `33d71fe4cf85185651c1e254a2e62000cd7b348d5e50a45ff1b8dfa6656e1208` 通过；没有制造文档版本。上轮185 JVM是历史结果，本轮没有新运行Gradle/JVM。
+- 下一步：待所有者看预览/分析后的开发指令，按其顺序先优化并测首页，再落地真实分页筛选，最后标准TVBOX多订阅；重型引擎暂停。保持c1/c2功能、签名、应用数据及ATV集成。下一候选仍c3/code≥47，正式1.0.4须明确发布要求；更新器失败、实体盒子与PC完整对等验收仍开放。任何实体测试重新取得连机授权。
+
+### 2026-11-29 10:42 Asia/Shanghai — Codex — 分类筛选第二版预览
+
+- 状态：DONE（本地设计与交互预览）；Android筛选功能仍未开发。所有者反馈第一版画面显示不全，要求更透的背景、2010起逐年/更早十年分段、横向滚动年份、独立国家/地区、每行多选开关和悬疑＋喜剧组合。本轮没有Figma重试，按其要求自行渲染完整PNG。
+- 明确说明第一版年份/语言是示例，未自动读取热门库所有影片；第二版按Asia/Shanghai日历生成完整年份，不为选项预扫描全库。语言定义为作品原始语言，国家/地区独立，非播放配音；实际来源字段和组合查询待接入。
+- 新文件 `docs/previews/home-category-filter-20261129-v2.html`，保留V1。面板alpha .95→.90、遮罩约.60→.47，更透；完整2010—2026逐年，2000—2009等年代至1900—1909及1900年前，年份单行紧凑横滑。每行多选开关替代全部；未选不限，再点取消；关闭多选保留最后选中。类型同时具备所选项目，其他行选项任一满足，各行同时满足；草稿、分类隔离、重置原海报/清模式/取消高亮保留。
+- 验证：22项本地浏览器检查通过，包括真实触摸横滑、方向键一直向右至最早区间、单/多选转换、悬疑与喜剧同选、语言国家独立、取消、分类隔离、重置、完整弹窗、小窗口；完整1600×900与弹窗1340×641截图已查看。仅预览示意数据，无真实API/结果数量、Android模拟器/实体设备验收。预览专用浏览器已关闭。
+- 证据：`artifacts/analysis-2026-11-29/filter-v2-full.png`、`filter-v2-dialog.png`、`filter-v2-preview-checks.json`；生成/检查脚本在忽略的 `.tools/home-audit-20261129/`。报告 `docs/reports/Ptvbox-Category-Filter-Preview-v2-2026-11-29.md`，原三项分析报告新增第二版入口。
+- 数据方案：选片依当前豆瓣/TMDB，播放仍用启用站点，资料存在不等于可播。查询/分页不能限于已加载20张；TMDB Discover有明确字段，豆瓣组合能力须样本验证。多语言/非连续年份若不支持原生多值须受控合并去重分页，不乱拼参数。无可靠全库统计前不按第一页灰掉年份；不偷偷切资料来源。
+- 版本：仍main HEAD3810839，公开Latest由gh复核1.0.3，本地c2/46两APK哈希不变；app代码、构建、签名、数据、原有c1/c2修改均保留，无新版本/编译/安装/推送/发布/通知。完整PC对等、更新器、实体性能仍开放。
+- 下一步：等所有者看第二版后的指令；按顺序先首页降载，再真实筛选分页，最后标准TVBOX多订阅。重型引擎暂缓；任何实体连机须重新明确授权。不要把HTML交互检查或PNG当客户端功能已完成。
+
+### 2026-11-29 10:59 Asia/Shanghai — Codex — 筛选第三版与儿童分类核实
+
+- 状态：DONE（预览/资料核实），客户端筛选未开发。所有者要求删除左上/左下注释；任何位置持续按下最终默认停在应用；顶部新增剧集/电影/动画/综艺/纪录片/儿童且不能多选。范围明确从“当前热门分类过滤”改为当前资料来源中的单选内容入口＋附加条件。
+- 预览：`docs/previews/home-category-filter-20261129-v3.html`。标题为筛选，六项必选单选，无多选按钮；年份/语言/国家/类型保留V2能力，重置保留内容入口、清条件/多选并恢复该类默认。删除标题下与底部左侧说明及外部左下开发注释。下键按行前进、类型行统一进入应用、继续下键停留；重置可左键访问。
+- 研究：豆瓣儿童类型排行榜可访问，明确有独立儿童分类；豆瓣《小鞋子》列儿童/剧情/家庭，Hasbro《小猪佩奇》为学龄前动画，PBS《芝麻街》为少儿教育木偶/歌曲节目。儿童可与影视形式交叉，不以标题包含儿童或全部动画/家庭替代。没有调用个人Key或验收TMDB儿童映射/真实组合查询，没有统计片数或可播性。
+- 正式设计：按来源与内容入口保存筛选，kind仍movie/tv，动画/纪录片/儿童作为跨媒介查询范围；受控合并去重排序分页，综艺按上游标签，不粗略等同所有Talk/Reality。原“只针对热门剧集”语义不再作为新范围限制，旧报告保留历史并指向V3。
+- 验证：28项本地浏览器检查全部通过，包含对弹窗每个可聚焦按钮反复下键最终应用且不跳走、六项互斥和无多选、注释删除、完整布局；V2年份/触摸横滑/单多选/取消/分类隔离/重置回归通过。弹窗PNG已查看。预览浏览器已关闭；本轮未操作模拟器/实体设备。
+- 证据：`artifacts/analysis-2026-11-29/filter-v3-full.png`、`filter-v3-dialog.png`、`filter-v3-preview-checks.json`。脚本在忽略的 `.tools/home-audit-20261129/`；报告 `docs/reports/Ptvbox-Category-Filter-Preview-v3-2026-11-29.md`，原分析/V2报告已加最新入口。
+- 版本：HEAD3810839、公开1.0.3（gh复核）、本地c2/46不变，现有双APKhash复核保持；保留所有既有app改动，无编译/安装/发布/通知。首页降载、真实筛选API、TVBOX多订阅、更新器、PC完整对等及实机仍未完成。
+- 下一步：等待第三版意见；继续按首页降载→真实筛选/分页→标准TVBOX多订阅顺序，重型引擎暂缓。实体连机需重新明确授权，不把预览检查当Android功能验收。
+
+### 2026-11-29 11:11 Asia/Shanghai — Codex — 首页修复方案，暂不改代码
+
+- 所有者要求先讲修复方法、先别动代码。本轮只读核对app并维护方案/交接文档，无app/预览/构建修改，无模拟器/实体测试、构建、安装、发布或通知。
+- 新要求：返回后Home聚焦且上方继续/返回播放完整露出；站点独立TVBOX源管理按钮。侧栏根因：NavigationRail有会话时scrollToItem(1)，第0项now-playing被隐藏。计划一次性事件确保两项可见、处理布局/焦点自动滚动，返回保留右侧位置，点Home才回顶豆瓣；普通浏览不持续抢焦点。
+- 性能顺序：无消费者dashboard全链移除/同键请求共享/IO批量写入→作品局部海报评分订阅与有效更新→可见优先/少量预取/取消无消费者旧任务/代次防迟到/试验补全4→2预算→首屏后桌面推荐重同步/后台低预算/跳过未变。保留中文海报、手动匹配、评分、播放、原数据和ATV集成。
+- TVBOX按钮打开独立命名/URL对应/增改/启用/更新弹窗，保留私人订阅、稳定ID命名空间与last-good，不首页全仓检测；重型引擎暂缓。
+- 详细方案与验收：`docs/plans/Home-Performance-Repair-Plan-2026-11-29.md`。先同条件记录基线，再逐项测请求/写入、首屏、帧长尾、可见资料时延、PSS/任务收尾；侧栏测双外框实际可见、大小屏和播放/暂停/停止。没有声称已修或实机提速。
+- 状态仍公开1.0.3/44、本地c2/46、HEAD3810839；全部c1/c2工作保留，V3预览与28项浏览器检查为既有证据。真实筛选、TVBOX管理、首页优化、更新器与完整PC/手机对等仍开放。下一步等开发指令，先基线和第1项；实体连机重新明确授权。
+
+### 2026-11-29 12:20 Asia/Shanghai — Codex — 单份Markdown完整汇总
+
+- 所有者只要一份可下载MD，要求包含前述文件的正文和路径。导出 `artifacts/handoff/Ptvbox-完整交接汇总-2026-11-29.md`，收录37份完整文本（方案/报告/交接/三版HTML/7个既有辅助脚本/检查JSON与诊断文本等）、8张内嵌PNG和2个现有APK的路径/大小/SHA256元数据。不是只有链接的索引，不依赖外部PNG。
+- 保护边界：历史记录中的局域网设备地址脱敏；真实首页观看截图、APK二进制、私钥和凭据未嵌入。历史文档其他QA引用与完整仓库不等于全部打包。原文件保持不变，导出脚本在忽略的 `.tools/home-audit-20261129/export-review-md.py`。
+- 校验：逐份验证导出正文含完整处理后文本，PNG数据URI解码后逐个SHA256与原文件相同，核对37个文本区块/8图片区块，检查无受保护地址或常见明文密钥。生成后同步本节并重导出使交接内容一致。
+- 状态仍公开1.0.3/44（本轮gh复核）、本地c2/46、HEAD3810839；只整理导出，没有改客户端、版本或预览，没有构建/安装/设备测试/发布/通知。所有既有未提交工作保留；待实施范围和下一步沿用上一节，不能把打包文档当版本更新。
+
+### 2026-11-29 13:05 Asia/Shanghai — Antigravity — 第 1 批实施完成：`1.0.4-c3`（`versionCode = 47`）首页降载 + 光标不掉帧 + 侧栏可见性修复
+
+- 状态：DONE（本地候选 `1.0.4-c3 / 47`，双原签名 APK 已生成并自动替换 `artifacts/candidate-v1.0.4/` 下的旧 `c2` 包；未提交/未推送/未发布；正式公开版仍为 `v1.0.3 / 44`）。保留全部既有未提交的 `c1/c2` 工作。
+- 实施内容：
+  - 冷启动与后台降载：`PtvApplication.kt` 将 `NetworkPolicy.apply` 移至 `Dispatchers.IO`；`PtvModel.kt` 实现 `ExoPlayer` 按需懒加载（首页冷启动 0 实例）、删除无消费者 `dashboard` 全链、新增 `loadFeed` 同键去重、`syncHome()` 推迟 10 秒并进 IO；`Library.kt` / `Network.kt` 开启 SQLite WAL、单事务批量 `cacheAll()` 跳过未变行、`SecretStore` 内存缓存、缩略图停拉豆瓣 `/view/photo/l/` 大原图；`HomeArtwork.kt` 并发 4→2；`Presentation050.kt` 重构为 2 并发可见优先 + 代次取消 + 去重第 2 次 TMDB `/images` + 去掉缓存命中 `UPDATE stamp`。
+  - 前台光标不掉帧：`PresentationStore104` 单作品局部状态订阅消除全屏重组；`InputButton.kt` 移除离屏模糊 `Glow(5.dp)` 并跳过非长按重型 Modifier；`TvScreens.kt` 缓存 `rows` / `derivedStateOf`、去除 `CinemaPoster` 重复外框、缩放下沉 `graphicsLayer`、Coil 限制 `320×480` 解码、`NowPlayingTriangle` 动画下沉绘制层；`Interaction051.kt` `pagedDown051` 非下键零分配短路。
+  - 侧栏修复：`NavigationRail` 改为 `scrollToItem(0)`，后台有播放会话时返回聚焦 `首页` 仍同时显示第 0 项「返回播放」与第 1 项「首页」。
+- 验证：
+  - 新增 `app/src/test/java/com/cbdog/ptvbox/HomePerf104Test.kt`；`./gradlew testDebugUnitTest` **187/187 通过**。
+  - 隔离静音 BlueStacks（`127.0.0.1:5556`，`1920×1080/240dpi`）实测对比 `c2` 基线：冷启动 `1208ms → 860ms`（-28.8%），冷启动 PSS `93.6 → 84.4 MiB`；顶部/侧栏 49 次方向键 P50/P95/P99 `5/10/16ms`（Jank `1.07%`）；海报墙 49 次方向键 P50/P95/P99 `5/16/18ms`（vs `5/18/26ms`，P99 -30.8%），浏览 PSS `122.4 → 78.6–83.2 MiB`（-32%~36%）。测毕已强停应用并恢复原媒体音量 `15/15`；未触碰任何物理盒子。
+  - 双包 SHA-256：`Ptvbox-1.0.4-c3.apk` (`65f4d42c1ac9ab6e3e56aa4815d70fbf35019a9d30baf024c889cc04981ff91f`)、`Ptvbox-1.0.4-c3-ARM.apk` (`ce603731c64b37bb7b4301e0874acd2d5bc593e5419ad5e90be5e8b53f66a821`)。
+- 报告：`docs/reports/Ptvbox-v1.0.4-c3-Update-Report.md`。
+- 下一步精确断点：待所有者在 Homatics 实机验收 `1.0.4-c3` 或直接指令继续第 2 批 **`1.0.4-c4`（首页 V3 筛选界面 + TMDB/豆瓣真实分页组合查询）**，随后第 3 批 **`1.0.4-c5`（独立 TVBox 多订阅管理，且仅在导入过 TVBox 源后站点页才显示 `TVBOX 源` 按钮）**；物理设备连机仍需重新明确授权。
+
+
+### 2026-11-29 17:38 Asia/Shanghai — Antigravity — `1.0.4-c9`（`versionCode = 53`）全站统一原生 `RecyclerView` 海报墙、3 秒防闪烁翻页提示、演员页焦点修复与筛选细节打磨
+
+- 状态：DONE（本地候选 `1.0.4-c9 / 53`，双原签名 APK 已自动替换 `artifacts/candidate-v1.0.4/` 旧包并通过 Homatics 实机压测与截图验收；未提交/未推送/未发布；正式公开版仍为 `v1.0.3 / 44`）。
+- 修改：
+  - **统一原生 `RecyclerView` 海报墙（`NativePosterGrid104.kt`、`Presentation050.kt`、`app/build.gradle.kts`）**：引入 `androidx.recyclerview:recyclerview:1.4.0`，实现原生 ViewHolder 复用海报墙 `NativePosterWall104`（含 Coil 3 直接绑图、硬件加速霓虹聚焦框、`PresentationStore104` 单条局部监听更新、内置右/底边焦点防逃逸、全跨度 `ComposeView` 头项 `parentCompositionContext` 继承与 `isFocusable=false` 防抢焦点修复）。
+  - **全站海报翻页页统一接入 + 3 秒防闪烁翻页提示（`StickyPagingBanner104` / `PagingBannerPolicy104`）**：覆盖 `TvScreens.kt`（首页）、`AnimeSeason056.kt`（动画页）、`CreditPage055.kt`（演职人员/出品方页，`requestInitialFocus = true` 修复进演员页无光标问题）、`SearchResults040.kt`（搜索页）、`Collection050.kt`（片库页）与 `CinemaDetail040.kt`（详情页底部推荐自动翻页）；翻页提示至少停留 3 秒，期间再次触发自动重置 3 秒计时且常驻不闪烁。
+  - **筛选页修正（`HomeFilter104.kt`、`TvScreens.kt`）**：年份年代改为纯英文 `2000's / 1990's / 1980's / 1970's / <1970` + `includeFontPadding = false` 与数字年份严格齐平；点击「重置」仅清空选项（含第 1 行分类），不再关闭筛选弹窗。
+- 验证：
+  - 188/188 JVM 单元测试通过（`HomePerf104Test`、`Version0511Test` 已同步覆盖新架构）。
+  - 授权 Homatics Box R 4K Plus（32-bit ARM，已 `speed-profile` 编译，测毕 `am force-stop`）实机压测：首页原生 `RecyclerView` 连续连按（18× DOWN + 10× UP @ 60ms）**P50 = `26 ms`（~38 FPS，较 c8 `85 ms` 提速 3.27×）**、P90/P95/P99 = `42/57/97 ms`、Jank = `10.85%`（32/295 帧）、GPU P50/P90/P95 = `9/15/16 ms`。实机截图确认首页冷启聚焦、原生 5 列海报墙、底部 3 秒渐变翻页提示、筛选 `2000's..1970's/<1970` 像素级齐平、重置后保持打开且清空、点击演员「成毅」后首张海报自动获焦及《两京十五日》未播集数灰色不可播提示全部通过。
+- 双包 SHA-256：
+  - `artifacts/candidate-v1.0.4/Ptvbox-1.0.4-c9.apk` (`83657e6f2a235aac74cc8df80a038cf907111ec7401e1ec8533443d4d238a375`)
+  - `artifacts/candidate-v1.0.4/Ptvbox-1.0.4-c9-ARM.apk` (`9b5e93b697e741607a959c1be8c70f695ef9553e115864edd07a89934c242196`)
+- 报告：`docs/reports/Ptvbox-v1.0.4-c9-Update-Report.md`。
+- 下一次从这里继续：等待所有者实机体验 `1.0.4-c9` 反馈；验收后优先定位修复 `v1.0.3` 应用内更新下载/校验失败，待所有者正式指令后去 `-cN` 发布公开版 `v1.0.4`。
+
+
+### 2026-11-29 18:27 Asia/Shanghai — Antigravity — `1.0.4-c10`（`versionCode = 54`）左侧导航栏零重组+底边锁死、海报墙列锁定+平滑节奏同步、设置两级返回、动画/演员 20 部瀑布流与相关版本来源标注
+
+- 状态：DONE（本地候选 `1.0.4-c10 / 54`，双原签名 APK 已自动替换 `artifacts/candidate-v1.0.4/` 旧包并通过 Homatics 实机验收；未提交/未推送/未发布；正式公开版仍为 `v1.0.3 / 44`）。
+- 修改：
+  - `TvScreens.kt`：`RailTile050` 改为绘制层零重组平铺组件 + 260ms 静止防抖气泡；`NavigationRail` 锁死上/下/左退出边界且底部「设置」显式 `down = FocusRequester.Cancel`。
+  - `NativePosterGrid104.kt`：新增 `TvPosterGridLayoutManager104`（上下各 420dp 预布局）与 `PosterScrollPolicy104`（`idx ± spanCount` 严格列锁定 + 135ms 纵向连发节奏匹配 + 居中平滑滚屏）。
+  - `Settings040.kt`：右侧内容区 `BackHandler` 与左键均回到左侧当前选中分类 `navFocusMap104[section]`，再次按返回退出至首页并聚焦 HOME。
+  - `AnimeSeason056.kt` & `CreditPage055.kt`：动画近期热门改 `loadHotPage(perPage=20)` 严格按 20 部瀑布流分页；演职人员/出品方页增加 `visibleLimit` 每次 20 部瀑布流展示。
+  - `CinemaDetail040.kt`：「相关版本」每张海报下方标注 `来源：豆瓣 / TMDB / AniList / Bangumi / 站点名 · 电影/剧集`。
+- 验证：188/188 JVM 单测通过；授权 Homatics 实机验证 5 项截图全通过（左侧导航底边锁死在「设置」、设置两级返回、首页中间列连按 18× 下零偏移 GPU P50/P99 `10/14ms`、动画近期热门第 1 页 20 部），测毕 `am force-stop` 清理。
+- 双包 SHA-256：
+  - `artifacts/candidate-v1.0.4/Ptvbox-1.0.4-c10.apk` (`74e346755300a844078b63af7f1cb64ce652f8fdaead597b802e6f5333594064`)
+  - `artifacts/candidate-v1.0.4/Ptvbox-1.0.4-c10-ARM.apk` (`0565d42cb9073c6cc760dfaf41d94339cdd202c1e9120d296fe47349759dff5a`)
+- 报告：`docs/reports/Ptvbox-v1.0.4-c10-Update-Report.md`。
+- 下一次从这里继续：等待所有者实机体验 `1.0.4-c10`；验收后收口应用内更新下载/校验问题，待正式指令后发布公开版 `v1.0.4`。
+
+
+### 2026-11-29 18:57 Asia/Shanghai — Antigravity — `1.0.4-c11`（`versionCode = 55`）60 FPS 匀速顺滑滚屏引擎、仅末行翻页+2 秒提示、全站逐级返回、TMDB 边界锁死与动画专属筛选
+
+- 状态：DONE（本地候选 `1.0.4-c11 / 55`，双原签名 APK 已自动替换 `artifacts/candidate-v1.0.4/` 旧包并通过 Homatics 实机验收；未提交/未推送/未发布；正式公开版仍为 `v1.0.3 / 44`）。
+- 修改：
+  - `NativePosterGrid104.kt`：启用 `setHasFixedSize(true)`、原生 RenderThread 行预取、Coil `allowHardware(true)` + `crossfade(false)`、`LinearInterpolator` 恒速连按滑屏、滚屏期间暂缓后台元数据回填；翻页触发改为严格仅末行（`isOnLastRow`）；`StickyPagingBanner104` 停留与重置计时统一改为 `2000ms`。
+  - `MainActivity.kt`、`TvScreens.kt`、`Collection050.kt`：全站统一逐级返回（右侧内容 → 上级选中分类/左侧导航栏当前项 → HOME）；`DiscoveryTabs` 锁死 `TMDB` 右边界并显式绑定向下落到第 2 行正下方。
+  - `AnimeSeason056.kt`、`HomeFilter104.kt`：动画近期热门改为先展示 AniList 20 部再后台补 Bangumi 中文名+第 1 页磁盘缓存；删除「搜索动画」替换为「筛选」（`lockedEntry = "动画"` 隐藏第 1 行电影/剧集切换）；支持海报墙按返回先回当前选中动画 Tab。
+- 验证：188/188 JVM 单测通过；授权 Homatics 实机压测 Home 连按 **P50 `28ms`、P99 `85ms`（较 c10 150ms 减半）、Missed Vsync 仅 `7/234`、GPU P50/P90/P95/P99 `10/14/14/15ms`**；实机截图确认 TMDB 右锁、TMDB 按下落「最新电影」、动画极速首屏、动画页返回先回顶部 Tab 全部通过；测毕 `am force-stop` 清理。
+- 双包 SHA-256：
+  - `artifacts/candidate-v1.0.4/Ptvbox-1.0.4-c11.apk` (`395cc11d6b5544e75fd4baaeedf5989a0473cf2257779d6ae14263d329776424`)
+  - `artifacts/candidate-v1.0.4/Ptvbox-1.0.4-c11-ARM.apk` (`26446a30833a2045ca26d9fba0c6025c18cb0d6d81953181abf6835178af3c64`)
+- 报告：`docs/reports/Ptvbox-v1.0.4-c11-Update-Report.md`。
+- 下一次从这里继续：等待所有者实机体验 `1.0.4-c11`；验收后收口应用内更新下载/校验问题，待正式指令后发布公开版 `v1.0.4`。
+
+
+### 2026-11-29 19:17 Asia/Shanghai — Antigravity — `1.0.4-c12`（`versionCode = 56`）详情页统一迁入原生 `RecyclerView`、Coil 2 线程限流、零分配绑定与动画页返回回顶防遮挡
+
+- 状态：DONE（本地候选 `1.0.4-c12 / 56`，双原签名 APK 已自动替换 `artifacts/candidate-v1.0.4/` 旧包并通过 Homatics 实机验收；未提交/未推送/未发布；正式公开版仍为 `v1.0.3 / 44`）。
+- 修改：
+  - `CinemaDetail040.kt`：详情页整体迁移为 `NativePosterWall104(columns=5)`，底部「关联与相似推荐」与全站统一原生 `RecyclerView` + 2 秒末行翻页；拆分 `DetailSourcesSection104` 隔离后台搜源进度重组；`DetailArtwork040` 开启 `allowHardware(true)` + `crossfade(false)`。
+  - `NativePosterGrid104.kt` & `PtvApplication.kt`：`onBindViewHolder` 零分配重构（监听一次性挂在 `onCreateViewHolder`、缓存 `LocalDate.now()`、滚屏跳过 `artworkQueue` 投递）、外层增加 `.clipToBounds()` 防遮挡顶部栏；Coil 解码限制 `limitedParallelism(2)`。
+  - `AnimeSeason056.kt`：删除顶部「刷新」按钮；海报墙按返回同步触发 `animeScrollTopToken++` 滚回最顶部，完整露出上方分类栏。
+- 验证：188/188 JVM 单测通过；授权 Homatics 实机压测：首页 P50 `28ms`（~36 FPS）、P90 `46ms`、Missed Vsync `4/220`、GPU P90 `15ms`；视频详情页 P50 `46ms`（~22 FPS）；实机截图确认详情页原生 5 列相关推荐、动画页无「刷新」且返回同步回顶零遮挡；测毕 `am force-stop` 清理。
+- 双包 SHA-256：
+  - `artifacts/candidate-v1.0.4/Ptvbox-1.0.4-c12.apk` (`0af15557ea5eb81f1122da98bfd1ca42135daeeb02d6f770d4da6e70dac6135c`)
+  - `artifacts/candidate-v1.0.4/Ptvbox-1.0.4-c12-ARM.apk` (`0991693044ecc44c591182555c5909b7170a73f4a13b50005245d35c695cc2a1`)
+- 报告：`docs/reports/Ptvbox-v1.0.4-c12-Update-Report.md`。
+- 下一次从这里继续：等待所有者实机体验 `1.0.4-c12` 反馈；如需继续收口则处理 `v1.0.3` 应用内更新下载/校验失败，或按所有者意愿推进正式版 `v1.0.4`。

@@ -24,7 +24,7 @@ code = re.search(r'versionCode = (\d+)', build)[1]
 sdk = Path(os.environ["ANDROID_HOME"]) / "build-tools/37.0.0"
 certificate = "33d71fe4cf85185651c1e254a2e62000cd7b348d5e50a45ff1b8dfa6656e1208"
 protected_config = root / ".tools/device-constraints.json"
-needles = [b"QaInstrumentation", b"FeaturesQa103", b"SearchQa103", b"QaAuth054"]
+needles = [b"QaInstrumentation", b"FeaturesQa103", b"SearchQa103", b"ExperienceQa104", b"PlayerQa105", b"QaAuth054"]
 if protected_config.exists():
     needles += list(set(re.findall(rb"192\.168\.\d{1,3}\.\d{1,3}", protected_config.read_bytes())))
 results = []

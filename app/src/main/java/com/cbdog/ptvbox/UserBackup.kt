@@ -40,7 +40,15 @@ object UserBackup {
         val prefs=JSONObject();db.prefs.all.filterKeys(::portable).forEach{(k,v)->if(v is String||v is Boolean||v is Number)prefs.put(k,JSONObject().put("type",v.javaClass.simpleName).put("value",v))}
         val secure=JSONObject();for(name in (secrets+db.secrets.names()).distinct()){val value=db.secrets.read(name);if(value.isNotBlank())secure.put(name,value)}
         val files=JSONObject();var size=0L;var omitted=0;db.userMediaDir.listFiles()?.filter{it.isFile&&it.name.matches(Regex("[a-f0-9]{64}\\.json"))}?.sortedByDescending{it.lastModified()}?.forEach{f->val bytes=f.readBytes();val j=runCatching{JSONObject(bytes.toString(Charsets.UTF_8))}.getOrNull();if(j?.has("text")==true){if(size+bytes.size<=8_000_000){size+=bytes.size;files.put(f.name,java.util.Base64.getEncoder().encodeToString(bytes))}else omitted++}}
-        JSONObject().put("schema",3).put("created",System.currentTimeMillis()).put("tables",data).put("preferences",prefs).put("credentials",secure).put("userMedia",files).put("omittedSubtitleCaches",omitted)
+        val tvBoxSnapshots=JSONObject();var snapBytes=0L
+        db.tvBoxReposDir.listFiles()?.filter{it.isFile&&it.name.endsWith(".json")&&it.length() in 1..2_000_000}?.forEach{f->
+            val raw=runCatching{f.readText()}.getOrNull()
+            if(!raw.isNullOrBlank()&&snapBytes+raw.length<=6_000_000){
+                snapBytes+=raw.length
+                tvBoxSnapshots.put(f.name.removeSuffix(".json"),raw)
+            }
+        }
+        JSONObject().put("schema",3).put("created",System.currentTimeMillis()).put("tables",data).put("preferences",prefs).put("credentials",secure).put("tvBoxSnapshots",tvBoxSnapshots).put("userMedia",files).put("omittedSubtitleCaches",omitted)
     }
 
     fun encodeTransfer(db:Library):ByteArray = JSONObject()
@@ -62,7 +70,22 @@ object UserBackup {
     }
     fun summary(root:JSONObject):String {
         require(root.optInt("schema")==3);val data=root.getJSONObject("tables")
-        return "作品 ${data.getJSONArray("media_v2").length()} · 收藏 ${data.getJSONArray("favorites_v2").length()} · 进度 ${data.getJSONArray("progress_v2").length()}\n合并缺少记录，进度仅采用较新的记录；已有配置和凭据默认保留。\n字幕缓存 ${root.optJSONObject("userMedia")?.length()?:0} 份；超容量未包含 ${root.optInt("omittedSubtitleCaches")} 份（可重新下载）；弹幕下载缓存不迁移。"
+        val cred=root.optJSONObject("credentials")?:JSONObject()
+        val credNames=buildList{
+            if(cred.optString("tmdb").isNotBlank()||cred.optString("tmdb_pending").isNotBlank())add("TMDB Key")
+            if(cred.optString("subscription").isNotBlank()||cred.optString("source_config").isNotBlank())add("私人点播订阅")
+            if(cred.optString("live_subscription").isNotBlank())add("直播订阅")
+            if(cred.optString("subdl").isNotBlank())add("SubDL")
+            if(cred.optString("assrt").isNotBlank())add("ASSRT")
+            if(cred.optString("opensub_key").isNotBlank()||cred.optString("opensub_user").isNotBlank())add("OpenSubtitles")
+            if(cred.optString("danmaku_url").isNotBlank()||cred.optString("danmaku_appid").isNotBlank())add("弹幕服务")
+            if(cred.optString("proxy").isNotBlank())add("网络代理")
+            if(cred.optString("source_update_token").isNotBlank())add("GitHub Token")
+            val snapCount=root.optJSONObject("tvBoxSnapshots")?.length()?:0
+            if(snapCount>0)add("TVBox多订阅(${snapCount}个)")
+        }
+        val credLine=if(credNames.isEmpty())"包含凭据与源：无" else "包含凭据与源：${credNames.joinToString("、")}"
+        return "作品 ${data.getJSONArray("media_v2").length()} · 收藏 ${data.getJSONArray("favorites_v2").length()} · 进度 ${data.getJSONArray("progress_v2").length()}\n$credLine\n合并缺少记录，进度仅采用较新的记录；勾选替换后将同步覆盖现有设置与全部 Key。\n字幕缓存 ${root.optJSONObject("userMedia")?.length()?:0} 份；超容量未包含 ${root.optInt("omittedSubtitleCaches")} 份（可重新下载）；弹幕下载缓存不迁移。"
     }
     /** Validate all rows before starting the transaction; restore is an additive merge, not a clear/rebuild. */
     fun restore(db:Library,root:JSONObject,replaceConfiguration:Boolean=false):Int = synchronized(db){
@@ -89,6 +112,23 @@ object UserBackup {
             val v=prefs.getJSONObject(k);when(v.optString("type")){"Boolean"->editor.putBoolean(k,v.getBoolean("value"));"Integer"->editor.putInt(k,v.getInt("value"));"Long"->editor.putLong(k,v.getLong("value"));"Float"->editor.putFloat(k,v.getDouble("value").toFloat());"String"->editor.putString(k,v.getString("value"))}
         };editor.commit()
         for(name in secure.keys())if((replaceConfiguration||db.secrets.read(name).isBlank())&&secure.optString(name).isNotBlank())db.secrets.save(name,secure.getString(name))
+        val tvBoxSnaps=root.optJSONObject("tvBoxSnapshots")
+        if(tvBoxSnaps!=null){
+            for(id in tvBoxSnaps.keys()){
+                if(!id.matches(Regex("[A-Za-z0-9_-]{1,64}")))continue
+                val body=tvBoxSnaps.optString(id)
+                if(body.isBlank()||body.length>2_000_000)continue
+                val target=java.io.File(db.tvBoxReposDir,"$id.json")
+                if(replaceConfiguration||!target.exists()){
+                    runCatching{target.writeText(body)}
+                }
+            }
+        }
+        val legacyBody=db.secrets.read("source_config")
+        if(legacyBody.isNotBlank()){
+            val legacyFile=java.io.File(db.tvBoxReposDir,"legacy.json")
+            if(replaceConfiguration||!legacyFile.exists())runCatching{legacyFile.writeText(legacyBody)}
+        }
         for((name,bytes)in decoded){val file=java.io.File(db.userMediaDir,name);if(!file.exists()){val temp=java.io.File(db.userMediaDir,"$name.tmp");temp.writeBytes(bytes);require(temp.renameTo(file)){"缓存还原失败，原数据保留"}}}
         db.changes.value++;inserted
     }

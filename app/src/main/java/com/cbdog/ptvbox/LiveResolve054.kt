@@ -3,14 +3,16 @@ import kotlinx.coroutines.CancellationException
 
 /** The subscription's room ID is already platform$room. Keep the stable source/room identity,
  * resolve that exact room with its native module instead of consuming a short proxy response. */
-suspend fun Sites.liveDetail054(entry:LiveEntry050):LiveEntry050 {
+suspend fun Sites.liveDetail054(entry:LiveEntry050,force:Boolean=false):LiveEntry050 {
  if(entry.site.api=="csp_Live"&&entry.vod.id.matches(Regex("(?:huya|douyu|bili|cc)\\$[0-9]+"))){
   val native=all().firstOrNull{it.api.contains("Alllive")&&it.type==3}
-  if(native!=null)try{val adapter=native.copy(key=entry.site.key,name=entry.site.name+" · 原生房间");val vod=detail(adapter,entry.vod.copy(id=entry.vod.id.replace('$','_'),roads=emptyList()));if(vod.roads.any{it.episodes.isNotEmpty()})return LiveEntry050(adapter,vod.copy(id=entry.vod.id,title=entry.vod.title,poster=entry.vod.poster.ifBlank{vod.poster}))}catch(e:CancellationException){throw e}catch(_:Exception){}
+  if(native!=null)try{val adapter=native.copy(key=entry.site.key,name=entry.site.name+" · 原生房间");val vod=detail(adapter,entry.vod.copy(id=entry.vod.id.replace('$','_'),roads=emptyList()));if(vod.roads.any{it.episodes.isNotEmpty()})return mergeLiveDetail105(entry,adapter,vod)}catch(e:CancellationException){throw e}catch(_:Exception){}
  }
- val query=if(entry.site.api.contains("Alllive")&&entry.vod.id.matches(Regex("(?:huya|douyu|bili|cc)\\$[0-9]+")))entry.vod.copy(id=entry.vod.id.replace('$','_'),roads=emptyList())else if(entry.site.type==3)entry.vod.copy(roads=emptyList())else entry.vod
- return entry.copy(vod=detail(entry.site,query).copy(id=entry.vod.id,title=entry.vod.title))
+ val query=if(entry.site.api.contains("Alllive")&&entry.vod.id.matches(Regex("(?:huya|douyu|bili|cc)\\$[0-9]+")))entry.vod.copy(id=entry.vod.id.replace('$','_'),roads=emptyList())else if(entry.site.type==3||force&&!entry.site.key.startsWith("live-"))entry.vod.copy(roads=emptyList())else entry.vod
+ val fresh=detail(entry.site,query)
+ return mergeLiveDetail105(entry,entry.site,fresh)
 }
+internal fun mergeLiveDetail105(original:LiveEntry050,site:Site,fresh:Vod)=LiveEntry050(site,fresh.copy(id=original.vod.id,title=fresh.title.ifBlank{original.vod.title},poster=fresh.poster.ifBlank{original.vod.poster}))
 class LiveRetry054 {
  private var start=0L;var attempts=0;private set
  fun reset(now:Long){start=now;attempts=0}

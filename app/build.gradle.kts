@@ -6,8 +6,8 @@ android {
         applicationId = "com.cbdog.ptvbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
-        versionName = "1.0.3"
+        versionCode = 57
+        versionName = "1.0.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -28,7 +28,12 @@ android {
     }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
-        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("releaseLocal") }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("releaseLocal")
+        }
     }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
@@ -40,6 +45,8 @@ dependencies {
     implementation("androidx.tv:tv-material:1.1.0")
     implementation("androidx.tvprovider:tvprovider:1.1.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")

@@ -46,7 +46,7 @@ class SettingsPriority060Test {
         assertTrue(presentation.contains("CacheBudget101.trimPresentation"))
         assertTrue(presentation.indexOf("artwork(tm)")<presentation.indexOf("for(p in listOf(\"douban\"))"))
         val detail=source("src/main/java/com/cbdog/ptvbox/CinemaDetail040.kt")
-        assertTrue(detail.contains("blur(7.dp)"))
+        assertTrue(detail.contains("480,270"))
         val episodes=source("src/main/java/com/cbdog/ptvbox/EpisodeCatalogRepository.kt")
         assertTrue(episodes.contains("优先加载中文片名与海报"))
         assertTrue(episodes.contains("if(cached==null)delay(800)"))

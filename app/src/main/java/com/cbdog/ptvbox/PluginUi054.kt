@@ -21,8 +21,9 @@ object PluginUi054 {
    true
   }.getOrDefault(false)
  }
- @Synchronized fun install(){if(noticeHook)return;noticeHook=runCatching{
+ @Synchronized fun install(){noticeHook=runCatching{
   val type=Class.forName("android.app.INotificationManager");val get=Toast::class.java.declaredMethods.firstOrNull{it.name=="getService"&&it.parameterCount==0}.apply{this?.isAccessible=true}?:error("service method");val original=get.invoke(null)?:error("service");val field=Toast::class.java.declaredFields.firstOrNull{it.type==type}?:Toast::class.java.getDeclaredField("sService").apply{isAccessible=true}
+  if(original===toastProxy)return@runCatching true
   val bridge=Proxy.newProxyInstance(type.classLoader,arrayOf(type)){_,method,args->if(ToastProxyPolicy.shouldBlock(method.name)){if(!method.name.startsWith("cancel",true))suppressed.incrementAndGet();when(method.returnType){java.lang.Boolean.TYPE->true;java.lang.Integer.TYPE->0;java.lang.Long.TYPE->0L;else->null}}else try{method.invoke(original,*(args?:emptyArray()))}catch(e:java.lang.reflect.InvocationTargetException){throw e.targetException}}
   toastProxy=bridge;check(replaceStatic(field,bridge)){"hidden API field blocked"};true
  }.getOrDefault(false)}

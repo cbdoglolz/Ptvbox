@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.datasource.DefaultHttpDataSource
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -34,13 +35,18 @@ class PtvModel(app:Application):AndroidViewModel(app) {
     val searchAssist055 by lazy{SearchAssist055(db,metadata)};var searchRevision055 by mutableIntStateOf(0);private var queryJob055:Job?=null;private var queryGeneration055=0
     val liveBrowseCache050=mutableMapOf<String,LivePage050>()
     var liveEntry by mutableStateOf<LiveEntry050?>(null)
-    var presentations by mutableStateOf<Map<String,Presentation050>>(emptyMap())
+    val presentationStore=PresentationStore104()
+    var presentations:Map<String,Presentation050>
+        get()=presentationStore.snapshotPresentations()
+        set(value){presentationStore.replacePresentations(value)}
+    var linkedRatings:Map<String,Map<String,Work?>>
+        get()=presentationStore.snapshotRatings()
+        set(value){presentationStore.replaceRatings(value)}
     val artworkQueue=PresentationQueue050(this)
     var markedWorks by mutableStateOf<List<Work>>(emptyList())
     val users=UserRepository(db)
     val details=DetailViewModel(metadata,EpisodeCatalogRepository(sites,db))
     val home=HomeChannels(app,db)
-    var linkedRatings by mutableStateOf<Map<String,Map<String,Work?>>>(emptyMap())
     var user by mutableStateOf(UserSnapshot())
     var favoriteWorks by mutableStateOf<List<Work>>(emptyList())
     var favoriteEpisodes by mutableStateOf<List<Pair<Work,Int>>>(emptyList())
@@ -58,25 +64,82 @@ class PtvModel(app:Application):AndroidViewModel(app) {
     private var configServer:LocalConfigServer?=null
     private val backupPortal054 by lazy{BackupPortal054(db)}
     private var configExpiry:Job?=null
-    var dashboard by mutableStateOf<Map<String,List<Work>>>(emptyMap())
-    private var dashboardJob:Job?=null
-    private val dashboardCache=mutableMapOf<String,Map<String,List<Work>>>()
     var homeStatus by mutableStateOf(db.prefs.getString("home_sync_status","").orEmpty())
     var syncingHome by mutableStateOf(false)
     private var lastHomeWrite=0L
     private fun createPlayer()=PlaybackOwner.obtain(getApplication<Application>())
-    var player=createPlayer();private set
+    private var playerInstance:ExoPlayer?=null
+    val player:ExoPlayer get()=ensurePlayer()
     private var playerReleased=false
     var volume by mutableFloatStateOf(db.prefs.getFloat("volume",.75f))
     var trackRevision by mutableIntStateOf(0)
-    internal var playbackCapability060 by mutableStateOf(PlaybackCapability060(display=PlaybackCapabilities060.display(app)))
+    internal var playbackCapability060 by mutableStateOf(PlaybackCapability060())
     var lightTheme by mutableStateOf(db.prefs.getBoolean("light_theme",false))
     var pipMode by mutableStateOf(false)
     fun toggleTheme(){lightTheme=!lightTheme;db.prefs.edit().putBoolean("light_theme",lightTheme).apply()}
     var restoreFocus by mutableStateOf("")
     var lastRestoredControl by mutableStateOf("")
+    var homeRailRequest104 by mutableIntStateOf(0);private set
+    var homeTopRequest104 by mutableIntStateOf(0);private set
+    var settingsEntryRequest104 by mutableIntStateOf(0);private set
+    var homeRailHandled104=0;private set
+    var homeTopHandled104=0;private set
+    fun finishHomeRail104(request:Int){homeRailHandled104=request}
+    fun finishHomeTop104(request:Int){homeTopHandled104=request}
+    fun homeTop104(){homeRailHandled104=homeRailRequest104;restoreFocus="";screen="home";homeTopRequest104++}
+    fun settingsFromRail104(){settingsSection="remote";utility("settings");settingsEntryRequest104++}
+    var startupUpdatePrompt104 by mutableStateOf<AppUpdate040Info?>(null);private set
+    var activeFilter104 by mutableStateOf<HomeFilterSpec104?>(null)
+    var showFilterDialog104 by mutableStateOf(false)
+    var tvBoxRepos104 by mutableStateOf<List<TvBoxRepo104>>(emptyList());private set
+    fun dismissStartupUpdate104(){startupUpdatePrompt104=null}
+    fun ignoreStartupUpdateVersion104(version:String){db.prefs.edit().putString("ignored_update_version",version).apply();startupUpdatePrompt104=null}
+    fun openUpdateSettings104(){startupUpdatePrompt104=null;settingsSection="about";utility("settings")}
+    private fun focusHomeRail104(){homeTopHandled104=homeTopRequest104;restoreFocus="";homeRailRequest104++}
+    private var foreground104 by mutableStateOf(true)
+    internal var upNext104 by mutableStateOf<NextEpisode104?>(null);private set
+    internal var mediaTransfer105=MediaTransfer105();private set
+    internal var endedFocus105 by mutableStateOf<EndFocus105?>(null);private set
+    private var endSerial105=0
+    private fun seriesEnded105(){
+        val work=current?.takeIf{it.kind=="tv"&&it.provider!="live"}?:return
+        val target=EndFocus105(work.key,work.season,currentEpisode,episodeNames.ifEmpty{listOf(currentEpisode)},++endSerial105)
+        stopInternal105(true);detail=work;restoreFocus="";endedFocus105=target;screen="detail"
+        if(details.work.value?.key!=work.key||details.work.value?.season!=work.season)details.load(work)
+        message("已播放至当前最新一集")
+    }
+    private var nextPending104=""
+    internal fun nextEpisode104():NextEpisode104? {
+        val w=current?:return null
+        val series=details.series.value?.takeIf{details.work.value?.key==w.key&&details.work.value?.season==w.season}
+        return PlaybackPolicy104.next(w,currentEpisode,episodeNames,series)
+    }
+    internal fun nextEnd104()=PlaybackPolicy104.end(player.duration,config.flag("auto_skip"),config.number("skip_intro",0),config.number("skip_outro",0))
+    private fun updateNext104():Long {
+        if(playerReleased||!PlaybackOwner.foreground||pipMode||screen!="player"||!config.flag("auto_next_episode",true)) {upNext104=null;return 1000}
+        val next=nextEpisode104();val pos=player.currentPosition;val dur=nextEnd104()
+        if(next==null||!PlaybackPolicy104.inWindow(pos,dur)||(!playing&&upNext104?.session!=next.session))upNext104=null
+        else if(upNext104!=next)upNext104=next
+        if(playing&&next!=null&&dur>0&&dur<player.duration&&pos>=dur){saveProgress(true);playNext104(next.session)}
+        return if(playing&&next!=null)PlaybackPolicy104.pollDelay(pos,dur,player.playbackParameters.speed)else 1000
+    }
+    fun playNext104(session:String):Boolean {
+        val next=nextEpisode104()?:return false
+        if(next.session!=session||nextPending104==session)return false
+        nextPending104=session;upNext104=null
+        val w=current?:return false
+        viewModelScope.launch {
+            try{users.ready.first{it};if(PlaybackPolicy104.session(current,currentEpisode)!=session)return@launch
+                if(users.loadError.value.isNotBlank()){message(users.loadError.value);return@launch}
+                if(player.playbackState==Player.STATE_ENDED)saveProgress(true)
+                val end=nextEnd104()
+                playReady(w,next.name,true,previousCompleted=end>0&&player.currentPosition>=end)
+            }finally{if(nextPending104==session)nextPending104=""}
+        }
+        return true
+    }
     var includeUpcoming by mutableStateOf(db.prefs.getBoolean("include_upcoming",false))
-    fun toggleUpcoming(){includeUpcoming=!includeUpcoming;db.prefs.edit().putBoolean("include_upcoming",includeUpcoming).apply();loadFeed();dashboardCache.clear();loadDashboard()}
+    fun toggleUpcoming(){includeUpcoming=!includeUpcoming;db.prefs.edit().putBoolean("include_upcoming",includeUpcoming).apply();artworkQueue.advanceGeneration();loadFeed()}
     var screen by mutableStateOf("home");var origin="home";var provider by mutableStateOf("douban");var kind by mutableStateOf("tv");var category by mutableStateOf("热门")
     var feedHasMore by mutableStateOf(true)
     var playbackReturnScreen="detail"
@@ -94,8 +157,19 @@ class PtvModel(app:Application):AndroidViewModel(app) {
     var preference by mutableStateOf(db.prefs.getString("source_preference","speed")?:"speed");var focusRow="grid";var focusWork="";var streamLoading by mutableStateOf(false)
     val addons by lazy{PlaybackAddons053(this,viewModelScope)}
     var liveRouteErrors054 by mutableStateOf<Map<String,String>>(emptyMap())
+    internal var liveDeadline105 by mutableLongStateOf(0L);private set
+    private var liveAttempt105:CompletableDeferred<Boolean>?=null
+    private var liveRoutes105=emptyList<Pair<Road,Episode>>()
     private val liveRetry054=LiveRetry054();private var liveRecovery054:Job?=null
-    private fun recoverLive054(){if(current?.provider!="live"||!player.playWhenReady||liveRecovery054?.isActive==true)return;val entry=liveEntry?:return;if(!PlaybackOwner.foreground&&!config.background)return;val pause=liveRetry054.next(android.os.SystemClock.elapsedRealtime());if(pause==null){streamLoading=false;message("直播线路连续中断，请刷新频道或切换其他线路");return};liveRecovery054=viewModelScope.launch{streamLoading=true;message("直播连接中断，正在重连 ${liveRetry054.attempts}/3");delay(pause);if(current?.key==entry.work.key)playLive050(entry,recovering=true)}}
+    private fun recoverLive054(){
+        if(liveAttempt105?.isActive==true){liveAttempt105?.complete(false);return}
+        if(current?.provider!="live"||!player.playWhenReady||liveRecovery054?.isActive==true)return
+        val entry=liveEntry?:return;if(!PlaybackOwner.foreground&&!config.background)return
+        val pause=liveRetry054.next(android.os.SystemClock.elapsedRealtime());if(pause==null){streamLoading=false;message("直播线路连续中断，请刷新频道或切换其他线路");return}
+        val index=liveRoutes105.indexOfFirst{it.first.name+" · "+it.second.name==currentCandidate?.episode?.name}
+        val next=liveRoutes105.getOrNull((index+1).let{if(it>=liveRoutes105.size)0 else it})?.let{it.first.name+"|"+it.second.name}.orEmpty()
+        liveRecovery054=viewModelScope.launch{streamLoading=true;message("直播连接中断，正在重连 ${liveRetry054.attempts}/3");delay(pause);if(current?.key==entry.work.key)playLive050(entry,preferred=next,recovering=true)}
+    }
 
     private var authRequest054="";private var authWork054:Work?=null;private var authEpisode054="";private var authWasPaused054=false
     fun authorizeCloud054(site:Site,road:Road?=null,episode:Episode?=null,work:Work?=current?:detail){val w=work?:return;authWasPaused054=pausedScan;pausedScan=true;authWork054=w;authEpisode054=episode?.name?:currentEpisode;val request=java.util.UUID.randomUUID().toString();authRequest054=request
@@ -105,11 +179,12 @@ class PtvModel(app:Application):AndroidViewModel(app) {
     fun cloudResult054(request:String,key:String,json:String){if(request!=authRequest054||authWork054?.key!=key)return;val w=authWork054?:return;val ep=authEpisode054;cloudClosed054(request);runCatching{val j=org.json.JSONObject(json);val s=Site.from(j.getJSONObject("site"));val c=Candidate(s,j.getString("road"),Episode(j.getString("episodeName"),j.getString("url")),j.optInt("height"),j.optLong("bytes"),j.optLong("delay"),mimeType=j.optString("mime"));db.prefs.edit().putLong("cloud_authenticated_${s.key}",System.currentTimeMillis()).apply();val start=if(current?.key==w.key&&Identity.sameEpisode(currentEpisode,ep))player.currentPosition else 0L;if(current?.key!=w.key){saveProgress();playbackReturnScreen=screen;playbackReturnWork=detail;current=w;detail=w;currentEpisode=ep;oldWatch=null};candidates=(candidates+c).distinctBy{it.identity};select(c,start,false);message("网盘授权及播放地址已就绪")}.onFailure{message("网盘授权结果无效，请重试")}}
     private var feedPage=0;private var feedJob:Job?=null;private var sourceJob:Job?=null;private var startupJob:Job?=null;private var generation=0;private var qualityJob:Job?=null;private var initialStart=false;private var rendered=false;private var automaticSelection=false;private val tried=mutableSetOf<String>();private var resume=0L;private var oldWatch:Watch?=null
     private val feedCache=mutableMapOf<String,Pair<List<Work>,Int>>()
+    private var activeFeedKey104=""
     private fun feedKey()="$provider|$kind|$category|$includeUpcoming"
     init {
-        attachPlayer()
+        viewModelScope.launch{snapshotFlow{preferencesRevision;screen=="player"&&!pipMode&&foreground104&&current?.kind=="tv"&&config.flag("auto_next_episode",true)}.collectLatest{active->if(active)while(isActive){delay(updateNext104())}else upNext104=null}}
 
-        viewModelScope.launch{while(isActive){if(!playerReleased){position=player.currentPosition.coerceAtLeast(0);duration=player.duration.coerceAtLeast(0);if(playing&&PlaybackOwner.foreground){saveProgress();applySkip()}};delay(3000)}}
+        viewModelScope.launch{while(isActive){val p=playerInstance;if(p!=null&&!playerReleased){position=p.currentPosition.coerceAtLeast(0);duration=p.duration.coerceAtLeast(0);if(playing&&PlaybackOwner.foreground){saveProgress();applySkip()}};delay(3000)}}
         viewModelScope.launch{users.errors.collect{message(it)}}
         viewModelScope.launch{users.loadError.collect{if(it.isNotBlank())message(it)}}
         viewModelScope.launch{users.state.collect{user=it;val favorites=withContext(Dispatchers.IO){db.favorites() to db.favoriteEpisodes()};favoriteWorks=favorites.first;favoriteEpisodes=favorites.second;markedWorks=withContext(Dispatchers.IO){db.markedWorks()}}}
@@ -117,38 +192,103 @@ class PtvModel(app:Application):AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO){DecodeSupport052.main10}
         viewModelScope.launch{refreshConfiguration()}
         loadFeed()
-        loadDashboard()
+        viewModelScope.launch{
+            delay(2500)
+            val found=withContext(Dispatchers.IO){runCatching{AppUpdates040(app,db).check()}.getOrNull()}
+            if(found!=null&&isNewerRelease104(found.version,BuildConfig.VERSION_NAME)){
+                val ignored=db.prefs.getString("ignored_update_version","").orEmpty()
+                if(ignored!=found.version)startupUpdatePrompt104=found
+            }
+        }
         if(!BuildConfig.DEBUG||!db.prefs.getBoolean("qa_home_disabled",false)){
-            runCatching{HomeCatalog.schedule(app)}
-            if(db.prefs.getInt("home_art_version",0)<1||System.currentTimeMillis()-db.prefs.getLong("home_sync",0)>6*60*60*1000L)syncHome()
+            viewModelScope.launch(Dispatchers.IO){runCatching{HomeCatalog.schedule(app)}}
+            if(db.prefs.getInt("home_art_version",0)<1||System.currentTimeMillis()-db.prefs.getLong("home_sync",0)>6*60*60*1000L){
+                viewModelScope.launch{delay(10_000);if(foreground104&&screen!="player")syncHome()}
+            }
         }
     }
-    private fun attachPlayer(){player.volume=db.prefs.getFloat("volume",.75f);player.addListener(object:Player.Listener{
+    private fun attachPlayer(p:ExoPlayer){p.volume=db.prefs.getFloat("volume",.75f);p.addListener(object:Player.Listener{
             override fun onIsPlayingChanged(isPlaying:Boolean){playing=isPlaying}
-            override fun onRenderedFirstFrame(){val actual=player.videoSize.height;val expected=oldWatch?.height?:0;if(!ResumePolicy040.decodedAccepts(expected,actual,automaticSelection)){val failed=currentCandidate;if(failed!=null)candidates=candidates.map{if(it.identity==failed.identity)it.copy(height=actual)else it};PlaybackOwner.clear();failCandidate("该线路实际${actual}P低于上次${expected}P，继续查找；可手动选择替代");return};rendered=true;streamLoading=false;startupJob?.cancel()}
-            override fun onPlaybackStateChanged(state:Int){streamLoading=state==Player.STATE_BUFFERING;if(state==Player.STATE_ENDED){if(current?.provider=="live")recoverLive054()else{saveProgress(true);message("本集播放完毕，可选择下一集")}}}
-            override fun onPlayerError(e:PlaybackException){if(current?.provider=="live"){recoverLive054();return};val now=android.os.SystemClock.elapsedRealtime();val causes=generateSequence<Throwable>(e){it.cause}.take(10).toList();val status=causes.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode;if(now-lastSeekAt057<5000L&&seekRecoveryCount057<1&&status !in listOf(401,403,404,410)){seekRecoveryCount057++;val target=seekTarget051.coerceAtLeast(0);player.seekTo(target);player.prepare();player.play();return};streamLoading=false;failCandidate("线路播放失败：${if(status!=null)"HTTP $status · "else""}${e.errorCodeName}")}
+            override fun onRenderedFirstFrame(){val actual=p.videoSize.height;val expected=oldWatch?.height?:0;if(!ResumePolicy040.decodedAccepts(expected,actual,automaticSelection)){val failed=currentCandidate;if(failed!=null)candidates=candidates.map{if(it.identity==failed.identity)it.copy(height=actual)else it};PlaybackOwner.clear();failCandidate("该线路实际${actual}P低于上次${expected}P，继续查找；可手动选择替代");return};rendered=true;streamLoading=false;startupJob?.cancel();if(current?.provider=="live")liveAttempt105?.complete(true)}
+            override fun onPlaybackStateChanged(state:Int){streamLoading=state==Player.STATE_BUFFERING;if(state==Player.STATE_ENDED){if(current?.provider=="live")recoverLive054()else{saveProgress(true);val next=nextEpisode104();val active=p.playWhenReady&&screen=="player"&&PlaybackOwner.foreground&&!pipMode;if(active&&current?.kind=="tv"&&next==null)seriesEnded105()else if(active&&config.flag("auto_next_episode",true)&&next!=null)playNext104(next.session)else message("本集播放完毕，可选择下一集")}}}
+            override fun onPlayerError(e:PlaybackException){if(current?.provider=="live"){recoverLive054();return};val now=android.os.SystemClock.elapsedRealtime();val causes=generateSequence<Throwable>(e){it.cause}.take(10).toList();val status=causes.filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode;if(now-lastSeekAt057<5000L&&seekRecoveryCount057<1&&status !in listOf(401,403,404,410)){seekRecoveryCount057++;val target=seekTarget051.coerceAtLeast(0);p.seekTo(target);p.prepare();p.play();return};streamLoading=false;failCandidate("线路播放失败：${if(status!=null)"HTTP $status · "else""}${e.errorCodeName}")}
             override fun onVolumeChanged(volume:Float){this@PtvModel.volume=volume;db.prefs.edit().putFloat("volume",volume).apply()}
             override fun onTracksChanged(tracks:Tracks){trackRevision++;playbackCapability060=PlaybackCapabilities060.inspect(tracks,getApplication());restoreAudio();applyAutoSubtitle(tracks)}
         })
     }
-    private fun ensurePlayer(){if(playerReleased||!PlaybackOwner.isCurrent(player)){runCatching{player.stop();player.release()};player=createPlayer();playerReleased=false;attachPlayer()}}
+    private fun ensurePlayer():ExoPlayer{val existing=playerInstance;if(existing!=null&&!playerReleased&&PlaybackOwner.isCurrent(existing))return existing;existing?.let{runCatching{it.stop();it.release()}};val created=createPlayer();playerInstance=created;playerReleased=false;attachPlayer(created);return created}
     private val utilityTrail=mutableListOf<String>()
     fun utility(target:String){if(screen!=target){utilityTrail+=screen;screen=target}}
-    fun onForeground(){PlaybackOwner.foreground=true;if(PlaybackOwner.saveError.isNotBlank()){message(PlaybackOwner.saveError);PlaybackOwner.saveError=""};if(!PlaybackOwner.isCurrent(player)){val previous=current;playerReleased=true;current=null;playing=false;streamLoading=false;if(screen=="player"&&previous!=null){detail=previous;screen="detail"}}}
-    fun settingChanged(key:String,value:Any){when(value){is Boolean->db.prefs.edit().putBoolean(key,value).apply();is Int->db.prefs.edit().putInt(key,value).apply();is String->db.prefs.edit().putString(key,value).apply()};if(key.startsWith("subtitle_")&&key!="subtitle_style_override")db.prefs.edit().putBoolean("subtitle_style_override",true).apply();preferencesRevision++;if(key=="light_theme"){lightTheme=value as Boolean};if(key=="background_playback"){if(value==true&&current!=null)PlaybackOwner.startService(getApplication<Application>())else if(value==false)PlaybackOwner.stopService(getApplication<Application>())}}
-    fun applySkip(){if(current?.provider=="live")return;if(!config.flag("auto_skip"))return;val head=config.number("skip_intro",0)*1000L;val tail=config.number("skip_outro",0)*1000L;if(head>0&&position<head&&duration>head)player.seekTo(head);if(tail>0&&duration>tail+head&&position>=duration-tail){val at=episodeNames.indexOfFirst{Identity.sameEpisode(it,currentEpisode)};if(at>=0&&at+1<episodeNames.size)stepEpisode(1)else{player.seekTo(duration);player.pause()}}}
+    fun onForeground(){foreground104=true;PlaybackOwner.foreground=true;if(PlaybackOwner.saveError.isNotBlank()){message(PlaybackOwner.saveError);PlaybackOwner.saveError=""};val p=playerInstance;if(p!=null&&!PlaybackOwner.isCurrent(p)){val previous=current;playerReleased=true;playerInstance=null;current=null;playing=false;streamLoading=false;if(screen=="player"&&previous!=null){detail=previous;screen="detail"}}}
+    fun settingChanged(key:String,value:Any){when(value){is Boolean->db.prefs.edit().putBoolean(key,value).apply();is Int->db.prefs.edit().putInt(key,value).apply();is String->db.prefs.edit().putString(key,value).apply()};if(key.startsWith("subtitle_")&&key!="subtitle_style_override")db.prefs.edit().putBoolean("subtitle_style_override",true).apply();preferencesRevision++;if(key=="danmaku_enabled"&&value is Boolean)addons.globalDanmaku104(value);if(key=="auto_next_episode"&&value==false)upNext104=null;if(key=="light_theme"){lightTheme=value as Boolean};if(key=="background_playback"){if(value==true&&current!=null)PlaybackOwner.startService(getApplication<Application>())else if(value==false)PlaybackOwner.stopService(getApplication<Application>())}}
+    fun applySkip(){if(current?.provider=="live")return;if(!config.flag("auto_skip"))return;val head=config.number("skip_intro",0)*1000L;val tail=config.number("skip_outro",0)*1000L;if(head>0&&position<head&&duration>head)player.seekTo(head);if(tail>0&&duration>tail+head&&position>=duration-tail){val next=nextEpisode104();if(next!=null&&config.flag("auto_next_episode",true)){saveProgress(true);playNext104(next.session)}else if(next==null&&current?.kind=="tv"&&screen=="player")seriesEnded105()else{player.pause();player.seekTo(duration)}}}
     fun saveCredential(name:String,value:String){if(name=="tmdb"){saveTmdb(value);return};require(name in SettingsInventory.serviceSecrets+listOf("proxy"));viewModelScope.launch{try{withContext(Dispatchers.IO){require(value.length<=8192);db.secrets.save(name,value.trim())};if(name=="proxy")NetworkPolicy.apply(getApplication<Application>());refreshConfiguration();preferencesRevision++;message("已保存并明文显示")}catch(_:Exception){message("凭据未保存，请检查格式或系统加密状态")}}}
     fun clearCredential(name:String){viewModelScope.launch{withContext(Dispatchers.IO){db.secrets.save(name,"");if(name=="tmdb")db.secrets.save("tmdb_pending","")};if(name=="proxy")NetworkPolicy.apply(getApplication<Application>());configurationChanged();preferencesRevision++;message("已删除该项配置")}}
     fun applyNetwork(proxy:String,ua:String){viewModelScope.launch{try{withContext(Dispatchers.IO){NetworkPolicy.validateProxy(proxy);require(ua.isNotBlank()&&ua.length<=512&&!ua.contains('\n')&&!ua.contains('\r'));db.secrets.save("proxy",proxy);db.prefs.edit().putString("user_agent",ua).commit();NetworkPolicy.apply(getApplication<Application>())};configurationValues052=withContext(Dispatchers.IO){ConfigPortal052.localValues(db)};preferencesRevision++;message("网络设置已应用；当前媒体保持，新的请求使用新设置")}catch(_:Exception){message("网络设置无效，检查代理格式和UA")}}}
     fun syncHome(){if(syncingHome)return;viewModelScope.launch{syncingHome=true;try{homeStatus=home.sync().joinToString("\n")}catch(e:Exception){homeStatus="系统首页频道暂不可用，稍后可重试"}finally{syncingHome=false}}}
-    private suspend fun refreshConfiguration(){val config=withContext(Dispatchers.IO){Triple(sites.all().map{it to sites.enabled(it)},db.historySearch(),db.secrets.read("tmdb").isNotBlank())};availableSites=config.first.map{it.first};enabledSiteKeys=config.first.filter{it.second}.map{it.first.key}.toSet();searchHistory=config.second;tmdbConfigured=config.third;configurationValues052=withContext(Dispatchers.IO){ConfigPortal052.localValues(db)};savedCredentials=withContext(Dispatchers.IO){(SettingsInventory.serviceSecrets+"tmdb").filter{db.secrets.read(it).isNotBlank()||it=="tmdb"&&db.secrets.read("tmdb_pending").isNotBlank()}.toSet()}}
+    fun refreshTvBoxReposList104(){viewModelScope.launch{tvBoxRepos104=withContext(Dispatchers.IO){TvBoxRepoStore104.list(getApplication<Application>(),db)}}}
+    fun saveTvBoxRepo104(name:String,url:String,existingId:String?=null,onDone:(List<TvBoxMultiEntry104>)->Unit){
+        viewModelScope.launch{
+            try{
+                val res=withContext(Dispatchers.IO){TvBoxRepoStore104.importOrDiscover(getApplication<Application>(),db,name,url,existingId)}
+                when(res){
+                    is TvBoxImportResult104.MultiStore->{onDone(res.entries)}
+                    is TvBoxImportResult104.Imported->{
+                        sites.invalidateSitesCache104()
+                        configurationChanged()
+                        message("已导入 TVBox 源「${res.repo.name}」（${res.repo.siteCount}站）")
+                        onDone(emptyList())
+                    }
+                }
+            }catch(e:Exception){
+                message("TVBox 源导入失败：${e.message?.take(60)?:"请检查地址"}；原配置保留")
+                onDone(emptyList())
+            }
+        }
+    }
+    fun importTvBoxMulti104(entries:List<TvBoxMultiEntry104>,onDone:()->Unit){
+        viewModelScope.launch{
+            var ok=0
+            withContext(Dispatchers.IO){
+                entries.forEach{entry->runCatching{val r=TvBoxRepoStore104.importOrDiscover(getApplication<Application>(),db,entry.name,entry.url);if(r is TvBoxImportResult104.Imported)ok++}}
+            }
+            sites.invalidateSitesCache104()
+            configurationChanged()
+            message("已导入 $ok / ${entries.size} 个 TVBox 子仓")
+            onDone()
+        }
+    }
+    fun refreshTvBoxRepo104(id:String){
+        viewModelScope.launch{
+            try{
+                val updated=withContext(Dispatchers.IO){TvBoxRepoStore104.refreshRepo(getApplication<Application>(),db,id)}
+                sites.invalidateSitesCache104()
+                configurationChanged()
+                message("已更新「${updated.name}」（${updated.siteCount}站）")
+            }catch(_:Exception){
+                refreshTvBoxReposList104()
+                message("刷新失败，已保留上次可用快照")
+            }
+        }
+    }
+    fun toggleTvBoxRepo104(id:String){viewModelScope.launch{withContext(Dispatchers.IO){TvBoxRepoStore104.toggleRepo(getApplication<Application>(),db,id)};sites.invalidateSitesCache104();configurationChanged()}}
+    fun deleteTvBoxRepo104(id:String){viewModelScope.launch{withContext(Dispatchers.IO){TvBoxRepoStore104.deleteRepo(getApplication<Application>(),db,id)};sites.invalidateSitesCache104();configurationChanged();message("已删除该 TVBox 源")}}
+    private suspend fun refreshConfiguration(){val config=withContext(Dispatchers.IO){Triple(sites.all().map{it to sites.enabled(it)},db.historySearch(),db.secrets.read("tmdb").isNotBlank())};availableSites=config.first.map{it.first};enabledSiteKeys=config.first.filter{it.second}.map{it.first.key}.toSet();searchHistory=config.second;tmdbConfigured=config.third;tvBoxRepos104=withContext(Dispatchers.IO){TvBoxRepoStore104.list(getApplication<Application>(),db)};configurationValues052=withContext(Dispatchers.IO){ConfigPortal052.localValues(db)};savedCredentials=withContext(Dispatchers.IO){(SettingsInventory.serviceSecrets+"tmdb").filter{db.secrets.read(it).isNotBlank()||it=="tmdb"&&db.secrets.read("tmdb_pending").isNotBlank()}.toSet()}}
     private suspend fun storeTmdb(value:String):String=withContext(Dispatchers.IO){
         val text=try{if(metadata.validateCredential(value.trim())){db.secrets.save("tmdb",value.trim());db.secrets.save("tmdb_pending","");"TMDB密钥验证成功，已启用"}else"TMDB验证未通过，未覆盖现有密钥"}catch(e:Exception){if(e is IllegalArgumentException||e.message?.contains("HTTP 401")==true||e.message?.contains("HTTP 403")==true)"TMDB凭据格式或认证错误，未覆盖现有密钥"else{db.secrets.save("tmdb_pending",value.trim());"网络暂不可用，密钥已加密保存待验证，尚未启用"}}
         if(db.secrets.read("tmdb")==value.trim()||db.secrets.read("tmdb_pending")==value.trim())ConfigHistory.remember(db,"tmdb",value.trim())
         db.prefs.edit().putString("tmdb_status",text).apply();text
     }
-    internal suspend fun configurationChanged(){refreshConfiguration();keyStatus=db.prefs.getString("tmdb_status","").orEmpty();detail?.takeIf{screen=="detail"}?.let(details::load);dashboardCache.clear();loadDashboard();if(provider=="tmdb")loadFeed();if(current!=null)refreshSources()}
+    internal suspend fun afterBackupRestore104(){
+        sites.invalidateSitesCache104()
+        withContext(Dispatchers.IO){runCatching{NetworkPolicy.apply(getApplication<Application>())}}
+        lightTheme=db.prefs.getBoolean("light_theme",false)
+        resizeChoice=db.prefs.getInt("resize_choice",0).coerceIn(0,2)
+        preference=db.prefs.getString("source_preference","speed")?:"speed"
+        preferencesRevision++
+        configurationChanged()
+    }
+    internal suspend fun configurationChanged(){refreshConfiguration();keyStatus=db.prefs.getString("tmdb_status","").orEmpty();detail?.takeIf{screen=="detail"}?.let(details::load);if(provider=="tmdb")loadFeed();if(current!=null)refreshSources()}
     fun saveTmdb(value:String){viewModelScope.launch{keyStatus="正在验证…";val result=storeTmdb(value);configurationChanged();message(result);if(tmdbConfigured)syncHome()}}
     fun testTmdb(value:String){viewModelScope.launch{
         keyStatus="正在验证…"
@@ -195,7 +335,7 @@ class PtvModel(app:Application):AndroidViewModel(app) {
                 configurationChanged();message("手机配置：${results.joinToString("；")}")
             }
             org.json.JSONObject().put("message",results.ifEmpty{listOf("未填写新内容，现有配置保持不变")}.joinToString("；"))
-        },backup={j->val r=backupPortal054.apply(j);if(j.optString("action")=="import")withContext(Dispatchers.Main){configurationChanged()};r});val url=withContext(Dispatchers.IO){server.start(host)};configServer=server;remoteUrl=url;remoteFingerprint=server.fingerprint;configExpiry=viewModelScope.launch{delay(600_000);stopRemoteConfig()}
+        },backup={j->val r=backupPortal054.apply(j);if(j.optString("action")=="import")withContext(Dispatchers.Main){afterBackupRestore104()};r});val url=withContext(Dispatchers.IO){server.start(host)};configServer=server;remoteUrl=url;remoteFingerprint=server.fingerprint;configExpiry=viewModelScope.launch{delay(600_000);stopRemoteConfig()}
         }catch(e:Exception){server?.close();message("配置会话启动失败：请检查网络及本机IPv4地址")}
     }}
     fun stopRemoteConfig(){backupPortal054.clear();configExpiry?.cancel();configServer?.close();configServer=null;remoteUrl="";remoteFingerprint=""}
@@ -204,15 +344,35 @@ class PtvModel(app:Application):AndroidViewModel(app) {
     fun testSite(site:Site)=checkSites(listOf(site))
     fun saveLiveConfiguration(value:String){viewModelScope.launch{try{withContext(Dispatchers.IO){val uri=java.net.URI(value.trim());require(uri.scheme in listOf("http","https")&&uri.host!=null);db.secrets.save("live_subscription",value.trim())};configurationValues052=withContext(Dispatchers.IO){ConfigPortal052.localValues(db)};preferencesRevision++;message("直播地址已加密保存，可到直播与体育读取频道")}catch(_:Exception){message("直播地址格式无效，原配置保留")}}}
     fun legacyTestSite(site:Site){if(!site.searchable){message("${site.name}：订阅标为不参与点播搜索，配置已保留");return};viewModelScope.launch{val ok=withContext(Dispatchers.IO){runCatching{sites.search(site,"测试")}.isSuccess};message(if(ok)"${site.name} 接口可响应，尚不代表可播放"else"${site.name} 接口不可用或需插件")}}
-    fun loadDashboard(){dashboardJob?.cancel();val selected=provider;dashboard=dashboardCache[selected].orEmpty();dashboardJob=viewModelScope.launch{val cache=withContext(Dispatchers.IO){db.cached().filter{selected!="netflix"&&it.provider==selected}};if(dashboard.isEmpty())dashboard=mapOf("热门推荐" to cache.take(20));listOf(Triple("最新剧集","tv","最新"),Triple("最新电影","movie","最新"),Triple("热门推荐","tv","热门"),Triple("专题推荐 · 动漫","tv","动画")).map{(title,k,c)->launch{try{val rows=withContext(Dispatchers.IO){metadata.feed(selected,k,c,1,includeUpcoming)};if(selected==provider){dashboard=dashboard+(title to rows);dashboardCache[selected]=dashboard}}catch(e:CancellationException){throw e}catch(e:Exception){/* Retain the last useful row. */}}}.joinAll()}}
     fun handleHomeLink(uri:android.net.Uri){if(uri.scheme!="ptvbox"||uri.host!="home")return;val key=uri.getQueryParameter("work");if(key!=null)viewModelScope.launch{val work=withContext(Dispatchers.IO){db.resolve(key)};if(work!=null){origin="home";if(uri.getQueryParameter("resume")=="1")play(work)else open(work)}else message("该资料需重新查找，请回首页刷新")}
         else uri.getQueryParameter("channel")?.let{id->HomeCatalog.channels.firstOrNull{it.key==id}?.let{changeFeed(it.provider,it.kind,it.category);screen="library"}}}
     fun message(value:String){
         if(NoticePolicy057.suppressPluginNoise(value,searching,streamLoading,currentCandidate!=null))return
         notice=value;viewModelScope.launch{delay(4000);if(notice==value)notice=""}
     }
-    fun loadFeed(more:Boolean=false){if(more&&busy)return;feedJob?.cancel();feedJob=viewModelScope.launch{busy=true;error="";try{val page=if(more)feedPage+1 else 1;val rows=withContext(Dispatchers.IO){metadata.feed(provider,kind,category,page,includeUpcoming)};feedHasMore=rows.any{row->!more||feed.none{it.key==row.key}};feed=(if(more)feed+rows else rows).distinctBy{it.key};feedPage=page;if(rows.isEmpty())message("当前没有更多条目")}catch(e:CancellationException){throw e}catch(e:Exception){if(feed.isEmpty())feed=withContext(Dispatchers.IO){db.cached().filter{it.kind==kind}};error="资料暂不可用，已有缓存保留；可以使用搜索或按资源站浏览"}finally{busy=false}}}
-    fun changeFeed(p:String=provider,k:String=kind,c:String=category){feedJob?.cancel();if(feed.isNotEmpty())feedCache[feedKey()]=feed to feedPage;val target=if(screen=="library")"library"else"home";val effectiveCategory=if(p=="netflix"&&c=="TOP250")"热门"else c;provider=p;kind=k;category=effectiveCategory;screen=target;feedHasMore=true;val cached=feedCache[feedKey()];feed=cached?.first?:emptyList();feedPage=cached?.second?:0;busy=false;if(cached==null)loadFeed();loadDashboard()}
+    fun applyHomeFilter104(spec:HomeFilterSpec104){
+        showFilterDialog104=false
+        feedJob?.cancel();activeFeedKey104=""
+        activeFilter104=spec
+        kind=spec.primaryKind()
+        feedHasMore=true;artworkQueue.advanceGeneration()
+        feed=emptyList();feedPage=0;busy=false
+        loadFeed(false)
+    }
+    fun clearHomeFilter104(){
+        if(activeFilter104==null)return
+        activeFilter104=null
+        loadFeed(false)
+    }
+    fun loadFeed(more:Boolean=false){
+        val f=activeFilter104
+        val reqKey="${feedKey()}|${f?.cacheKey().orEmpty()}|${if(more)feedPage+1 else 1}"
+        if(more&&busy)return
+        if(!more&&feedJob?.isActive==true&&activeFeedKey104==reqKey)return
+        feedJob?.cancel();activeFeedKey104=reqKey
+        feedJob=viewModelScope.launch{busy=true;error="";try{val page=if(more)feedPage+1 else 1;val rows=withContext(Dispatchers.IO){if(f!=null)metadata.filterFeed104(provider,f,page,includeUpcoming)else metadata.feed(provider,kind,category,page,includeUpcoming)};feedHasMore=rows.any{row->!more||feed.none{it.key==row.key}};feed=(if(more)feed+rows else rows).distinctBy{it.key};feedPage=page;if(rows.isEmpty())message("当前没有更多条目")}catch(e:CancellationException){throw e}catch(e:Exception){if(feed.isEmpty())feed=withContext(Dispatchers.IO){db.cached().filter{it.kind==kind}};error="资料暂不可用，已有缓存保留；可以使用搜索或按资源站浏览"}finally{if(activeFeedKey104==reqKey)busy=false}}
+    }
+    fun changeFeed(p:String=provider,k:String=kind,c:String=category){feedJob?.cancel();activeFeedKey104="";val switchingTab=p==provider&&(k!=kind||c!=category);if(switchingTab)activeFilter104=null;if(feed.isNotEmpty()&&activeFilter104==null)feedCache[feedKey()]=feed to feedPage;val target=if(screen=="library")"library"else"home";val effectiveCategory=if(p=="netflix"&&c=="TOP250")"热门"else c;provider=p;kind=k;category=effectiveCategory;screen=target;feedHasMore=true;artworkQueue.advanceGeneration();val cached=if(activeFilter104==null)feedCache[feedKey()]else null;feed=cached?.first?:emptyList();feedPage=cached?.second?:0;busy=false;if(cached==null)loadFeed()}
     var searchFilterKind056 by mutableStateOf("")
     var searchFilterGenre056 by mutableStateOf("")
     var searchFilterPage056 by mutableIntStateOf(0)
@@ -293,20 +453,43 @@ class PtvModel(app:Application):AndroidViewModel(app) {
     fun openLive050(entry:LiveEntry050){if(screen!="detail"&&screen!="player")origin="live";liveEntry=entry;detail=entry.work;screen="detail"}
     private fun restoreLive050(w:Work,play:Boolean){viewModelScope.launch{val entry=withContext(Dispatchers.IO){runCatching{LiveEntry050.from(org.json.JSONObject(db.secrets.read("live_entry_${w.id}")))}.getOrNull()};if(entry!=null){openLive050(entry);if(play)playLive050(entry)}else message("请回直播与体育重新选择频道；不会转入点播搜索")}}
     fun playLive050(entry:LiveEntry050,preferred:String="",refreshOnly:Boolean=false,recovering:Boolean=false){
+        if(refreshOnly&&!rendered){playLive050(entry,preferred=preferred,recovering=recovering);return}
         if(!recovering){liveRetry054.reset(android.os.SystemClock.elapsedRealtime());liveRecovery054?.cancel()};liveRouteErrors054=emptyMap()
+        liveAttempt105?.cancel();liveAttempt105=null;liveDeadline105=0;endedFocus105=null
         sourceJob?.cancel();qualityJob?.cancel();startupJob?.cancel();generation++;val token=generation
         if(!refreshOnly){if(screen!="player"){playbackReturnScreen=screen;playbackReturnWork=detail.takeIf{screen=="detail"}};seekTarget051=0;saveProgress();ensurePlayer();player.stop();player.clearMediaItems();PlaybackOwner.clear();oldWatch=null;rendered=false;current=entry.work;detail=entry.work;liveEntry=entry;currentEpisode=entry.vod.title;position=0;duration=0;origin="live";currentCandidate=null;resume=0;tried.clear();screen="player";streamLoading=true}
         searching=true;checked=0;candidates=emptyList();siteStates=emptyList();episodeNames=emptyList()
         sourceJob=viewModelScope.launch{
-            try{val resolved=withContext(Dispatchers.IO){sites.liveDetail054(entry)};if(token!=generation)return@launch;liveEntry=resolved
+            try{val resolved=withTimeout(15000){withContext(Dispatchers.IO){sites.liveDetail054(entry,force=refreshOnly)}};if(token!=generation)return@launch;liveEntry=resolved
                 val routes=resolved.vod.roads.flatMap{r->r.episodes.map{r to it}}.distinctBy{it.first.name+"|"+it.second.url};total=routes.size;episodeNames=routes.map{it.first.name+" · "+it.second.name}.distinct()
+                liveRoutes105=routes
                 if(!config.incognito)withContext(Dispatchers.IO){db.secrets.save("live_last",resolved.json().toString());db.secrets.save("live_entry_${entry.work.id}",resolved.json().toString())}
-                for((road,ep) in routes){if(token!=generation)return@launch
-                    try{val c=withTimeout(35000){sites.probe(resolved.site,road,ep)}.let{it.copy(episode=it.episode.copy(name=road.name+" · "+ep.name),sourceId=entry.site.key+"|"+entry.vod.id+"|"+road.name)};if(token!=generation)return@launch;candidates=(candidates+c).distinctBy{it.identity};if(!refreshOnly&&currentCandidate==null&&(preferred.isBlank()||preferred==road.name+"|"+ep.name))select(c,0,false)}catch(e:CancellationException){if(e !is TimeoutCancellationException)throw e}catch(e:Exception){val reason=Regex("HTTP \\d{3}").find(e.message.orEmpty())?.value?:if(e.message.orEmpty().contains("Access"))"播放接口需要访问授权"else"直播解析或媒体访问失败";liveRouteErrors054=liveRouteErrors054+(road.name+" · "+ep.name to reason)};checked++
+                val preferredIndex=routes.indexOfFirst{it.first.name+"|"+it.second.name==preferred}.coerceAtLeast(0)
+                val ordered=routes.drop(preferredIndex)+routes.take(preferredIndex)
+                for((road,ep) in ordered){if(token!=generation)return@launch
+                    val label=road.name+" · "+ep.name;var played=false
+                    val signal=CompletableDeferred<Boolean>();if(!refreshOnly){liveAttempt105=signal;liveDeadline105=android.os.SystemClock.elapsedRealtime()+15000;streamLoading=true;message("正在连接 $label")}
+                    try{
+                        withTimeout(15000){
+                            // Some third-party parsers block in Java IO. Their cancelled result must not
+                            // hold the foreground deadline or commit a late candidate into another attempt.
+                            val probe=viewModelScope.async(Dispatchers.IO){sites.probe(resolved.site,road,ep)}
+                            val probed=try{probe.await()}finally{probe.cancel()}
+                            val c=probed.copy(episode=probed.episode.copy(name=label),sourceId=entry.site.key+"|"+entry.vod.id+"|"+road.name)
+                            if(token!=generation)return@withTimeout
+                            candidates=(candidates+c).distinctBy{it.identity}
+                            if(!refreshOnly){select(c,0,false,fromLiveAttempt105=true);played=signal.await();if(!played)throw java.io.IOException("直播线路未能出画面")}
+                        }
+                    }catch(e:CancellationException){if(e !is TimeoutCancellationException)throw e;liveRouteErrors054=liveRouteErrors054+(label to "15秒未出画面，已尝试下一线路")}
+                    catch(e:Exception){val reason=Regex("HTTP \\d{3}").find(e.message.orEmpty())?.value?:if(e.message.orEmpty().contains("Access"))"播放接口需要访问授权"else"直播解析或媒体访问失败";liveRouteErrors054=liveRouteErrors054+(label to reason)}
+                    finally{if(liveAttempt105===signal){liveAttempt105=null;liveDeadline105=0};signal.cancel()}
+                    checked++
+                    if(played)return@launch
+                    if(!refreshOnly){player.stop();player.clearMediaItems();currentCandidate=null;rendered=false}
                 }
-                if(!refreshOnly&&currentCandidate==null&&candidates.isNotEmpty())select(candidates.first(),0,false)
-                if(candidates.isEmpty()){streamLoading=false;message("此频道暂无通过检测的直播线路，请刷新频道或更换直播源；未搜索点播")}
-            }catch(e:CancellationException){throw e}catch(e:Exception){streamLoading=false;message("直播详情读取失败，请返回刷新频道")}finally{if(token==generation)searching=false}
+                if(!refreshOnly){player.pause();streamLoading=false;message("本场所有线路均未出画面，请返回刷新本场直播")}
+            }catch(e:CancellationException){if(e !is TimeoutCancellationException)throw e;streamLoading=false;message("直播详情15秒未返回，请刷新本场直播")}
+            catch(e:Exception){streamLoading=false;message("直播详情读取失败，请返回刷新频道")}finally{if(token==generation){searching=false;liveDeadline105=0}}
         }
     }
     private fun seriesFallbackEpisodes(work:Work):List<String>{
@@ -317,10 +500,11 @@ class PtvModel(app:Application):AndroidViewModel(app) {
         if(work.episodeCount>1)return (1..work.episodeCount.coerceAtMost(500)).map{"第%02d集".format(it)}
         return emptyList()
     }
-    private fun playReady(work:Work,episode:String?,fromBeginning:Boolean){
-        roadEpisodes051.clear();seekTarget051=0
+    private fun playReady(work:Work,episode:String?,fromBeginning:Boolean,previousCompleted:Boolean=false){
+        endedFocus105=null
+        upNext104=null;roadEpisodes051.clear();seekTarget051=0
         ensurePlayer();player.setPlaybackSpeed(config.speed);if(!config.incognito){home.resumeEngaged(work);users.write{engage(work)}}
-        saveProgress();player.stop();player.clearMediaItems();rendered=false;oldWatch=if(fromBeginning)null else user.watches.firstOrNull{it.work.key==work.key&&it.work.season==work.season&&(episode==null||Identity.sameEpisode(it.episode,episode))};current=work;detail=work;currentEpisode=episode?:oldWatch?.episode?:if(work.kind=="movie")"正片"else"第01集";resume=if(oldWatch?.episode==currentEpisode)oldWatch?.position?:0 else 0;currentCandidate=null;initialStart=false;tried.clear();candidates=emptyList();episodeNames=seriesFallbackEpisodes(work);if(work.kind=="tv"&&(details.work.value?.key!=work.key||details.work.value?.season!=work.season||details.series.value==null))details.load(work);screen="player";scan(false)
+        saveProgress(done=previousCompleted||player.playbackState==Player.STATE_ENDED);player.stop();player.clearMediaItems();rendered=false;position=0;duration=0;streamLoading=true;oldWatch=if(fromBeginning)null else user.watches.firstOrNull{it.work.key==work.key&&it.work.season==work.season&&(episode==null||Identity.sameEpisode(it.episode,episode))};current=work;detail=work;currentEpisode=episode?:oldWatch?.episode?:if(work.kind=="movie")"正片"else"第01集";resume=if(oldWatch?.episode==currentEpisode)oldWatch?.position?:0 else 0;currentCandidate=null;initialStart=false;tried.clear();candidates=emptyList();episodeNames=seriesFallbackEpisodes(work);if(work.kind=="tv"&&(details.work.value?.key!=work.key||details.work.value?.season!=work.season||details.series.value==null))details.load(work);screen="player";scan(false)
     }
     private val scannedKeys052=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private var manualSubtitlePick102=false
@@ -493,7 +677,11 @@ class PtvModel(app:Application):AndroidViewModel(app) {
     private var seekJob051:Job?=null
     private var lastSeekAt057:Long=0L
     private var seekRecoveryCount057:Int=0
-    fun select(candidate:Candidate,start:Long=position,automatic:Boolean=false){
+    fun select(candidate:Candidate,start:Long=position,automatic:Boolean=false,fromLiveAttempt105:Boolean=false){
+        if(current?.provider=="live"&&!fromLiveAttempt105){
+            val entry=liveEntry;val route=liveRoutes105.firstOrNull{it.first.name+" · "+it.second.name==candidate.episode.name}
+            if(entry!=null&&route!=null){playLive050(entry,preferred=route.first.name+"|"+route.second.name);return}
+        }
         seekJob051?.cancel();seekRecoveryCount057=0;manualSubtitlePick102=false
         val work=current?:return;automaticSelection=automatic;WebMedia052.suppressDuringPlayback=true;ensurePlayer();startupJob?.cancel();saveProgress();player.stop();player.clearMediaItems();tried.add(candidate.identity);playbackCapability060=PlaybackCapability060(display=PlaybackCapabilities060.display(getApplication()));currentCandidate=candidate;lastWorkingWorkKey102=work.key;lastWorkingSite102=candidate.site.key;lastWorkingRoad102=candidate.road.substringBefore(" · S");currentEpisode=candidate.episode.name;if(work.provider!="live")episodeNames=Episodes051.names(work.kind,currentEpisode,candidate,candidates,roadEpisodes051,seriesFallbackEpisodes(work));resume=start;rendered=false;streamLoading=true;initialStart=false
         val audioHints=TrackLanguagePolicy102.exoLanguageHints(config.audioPrimaryLang,config.audioSecondaryLang)
@@ -502,14 +690,16 @@ class PtvModel(app:Application):AndroidViewModel(app) {
         addons.bind(work,candidate.episode.name)
         PlaybackOwner.source(work,candidate)
         val baseClient=if(candidate.site.type in listOf(8,10)&&InternationalHttp103.directFor(candidate.episode.url))NetworkPolicy.directClient()else NetworkPolicy.client()
-        val http=androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(StreamHttp054.client(baseClient)).setUserAgent(NetworkPolicy.userAgent).setDefaultRequestProperties(candidate.site.headers)
+        mediaTransfer105=MediaTransfer105()
+        val http=androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(StreamHttp054.client(baseClient)).setUserAgent(NetworkPolicy.userAgent).setDefaultRequestProperties(candidate.site.headers).setTransferListener(mediaTransfer105)
         val item=MediaItem.Builder().setMediaMetadata(MediaMetadata.Builder().setTitle(work.title).setSubtitle(candidate.episode.name).apply{if(work.poster.startsWith("https://"))setArtworkUri(android.net.Uri.parse(work.poster))}.build()).setUri(candidate.episode.url).apply{if(candidate.mimeType.isNotBlank())setMimeType(candidate.mimeType)}.build()
         player.setMediaSource(DefaultMediaSourceFactory(seekPatches051[candidate.episode.url]?.let{MkvSeek051.factory(http,it)}?:http).createMediaSource(item),start.coerceAtLeast(0));player.prepare();player.play();if(start>0&&candidate.mimeType=="video/x-matroska"&&candidate.episode.url !in seekPatches051)repairSeek051(candidate,start);if(config.background)PlaybackOwner.startService(getApplication<Application>());screen="player"
-        startupJob=viewModelScope.launch{delay(config.startupSeconds*1000L);if(!rendered&&currentCandidate?.identity==candidate.identity&&player.playWhenReady)failCandidate("此线路${config.startupSeconds}秒未出画面，尝试其他来源")}
+        if(work.provider!="live")startupJob=viewModelScope.launch{delay(config.startupSeconds*1000L);if(!rendered&&currentCandidate?.identity==candidate.identity&&player.playWhenReady)failCandidate("此线路${config.startupSeconds}秒未出画面，尝试其他来源")}
     }
     private fun failCandidate(reason:String){resume=maxOf(resume,Episodes051.fallbackPosition(player.currentPosition,seekTarget051));startupJob?.cancel();val failed=currentCandidate;currentCandidate=null;player.stop();if(failed!=null){updateSite(failed.site,reason);playbackFailures052=(playbackFailures052+"${failed.site.name} · ${failed.road.take(130)} · $reason").takeLast(30)};message(reason);nextCandidate()}
     private fun nextCandidate(){val preferred=oldWatch;val next=candidates.filter{it.identity !in tried&&(DecodeSupport052.compatible(it)||preferred!=null&&it.site.key==preferred.siteKey&&Variant052.same(it.road,preferred.road))&&ResumePolicy040.eligible(preferred?.height?:0,it.height)}.sortedWith(compareBy<Candidate>{if(it.site.key==preferred?.siteKey&&Variant052.same(it.road,preferred.road))0 else 1}.thenBy{if(preferred!=null&&it.height>0&&it.height<preferred.height)1 else 0}.thenByDescending{if(preference=="quality")it.height else 0}.thenBy{if(it.bytes>0)it.bytes else Long.MAX_VALUE}.thenBy{it.delay}).firstOrNull();if(next!=null)select(next,resume,true)else if(!searching){streamLoading=false;message(if(preferred!=null)"未找到上次${preferred.height}P可用版本，请手动选择替代线路"else if(candidates.isNotEmpty()&&candidates.none{DecodeSupport052.compatible(it)})"本机未报告这些HEVC 10bit版本的解码支持，请在播放线路中选择H.264或手动尝试"else"所有已检测线路均未成功起播，请在播放线路查看具体错误并重新检测")}}
     fun playFromCatalog(work:Work,group:CatalogGroup,episode:Episode){
+        endedFocus105=null
         if(work.releaseStatus=="NOT_YET_RELEASED"){message("该季尚未开播，不使用其他季线路");return}
         if(SourceDelivery103.downloadOnly(group.road.name)){openDownload103(episode);return}
         if(CloudPolicy054.needsAuthorization(group.site)&&System.currentTimeMillis()-db.prefs.getLong("cloud_authenticated_${group.site.key}",0)>30L*86400000){authorizeCloud054(group.site,group.road,episode,work);return}
@@ -518,12 +708,13 @@ class PtvModel(app:Application):AndroidViewModel(app) {
         sourceJob=viewModelScope.launch{try{val candidate=withTimeout(config.startupSeconds*1000L){withContext(Dispatchers.IO){sites.probe(group.site,group.road,episode).copy(sourceId=group.key)}};if(token==generation){candidates=listOf(candidate);select(candidate,0,false)}}catch(e:CancellationException){if(e !is TimeoutCancellationException)throw e;streamLoading=false;message("所选线路解析超时，可重新检测或手动换源")}catch(_:Exception){streamLoading=false;message("所选线路暂不可用，可重新检测或手动换源")}}
     }
     fun stepEpisode(direction:Int){val index=episodeNames.indexOfFirst{Identity.sameEpisode(it,currentEpisode)};val next=episodeNames.getOrNull(index+direction);if(index>=0&&next!=null)chooseEpisode(next,true)else message("没有可用的${if(direction>0)"下一集"else"上一集"}")}
-    fun chooseEpisode(name:String,begin:Boolean=false){val active=currentCandidate;val eps=active?.let{roadEpisodes051[it.sourceId]?:roadEpisodes051[it.site.key+"|"+it.road]};val requested=eps?.firstOrNull{it.name==name};if(current?.kind=="movie"&&active!=null&&requested!=null&&eps.size>1){val work=current?:return;playFromCatalog(work,CatalogGroup(active.sourceId,active.site,work.title,Road(active.road,eps)),requested);return};if(current?.provider=="live"){candidates.firstOrNull{it.episode.name==name}?.let{select(it,0,false)}?:message("该线路尚未通过解析，可刷新直播线路");return};val work=current?:detail?:return;play(work,name,begin)}
-    fun saveProgress(done:Boolean=false,forcePublish:Boolean=false){if(current?.provider=="live")return;if(playerReleased||!PlaybackOwner.isCurrent(player)||config.incognito)return;val work=current?:return;val candidate=currentCandidate?:return;if(!rendered||player.currentPosition<1000)return;val watch=Watch(work,currentEpisode,candidate.site.key,candidate.road,player.videoSize.height.takeIf{it>0}?:candidate.height,player.currentPosition,player.duration.coerceAtLeast(0),done=done,sourceId=candidate.sourceId);users.progress(watch);if(done||forcePublish||System.currentTimeMillis()-lastHomeWrite>15000){lastHomeWrite=System.currentTimeMillis();viewModelScope.launch(Dispatchers.IO){home.publishWatch(watch)}}}
-    fun stop(){WebMedia052.suppressDuringPlayback=false;liveRecovery054?.cancel();addons.clear();qualityJob?.cancel();val previous=current;saveProgress(forcePublish=true);startupJob?.cancel();sourceJob?.cancel();generation++;if(!playerReleased){player.stop();player.clearMediaItems()};PlaybackOwner.clear();PlaybackOwner.stopService(getApplication<Application>());sites.releaseIdleSpider(false);current=null;currentCandidate=null;position=0;duration=0;playing=false;searching=false;streamLoading=false;if(previous!=null){detail=previous;screen="detail"};message("播放已停止")}
+    fun chooseEpisode(name:String,begin:Boolean=false){val active=currentCandidate;val eps=active?.let{roadEpisodes051[it.sourceId]?:roadEpisodes051[it.site.key+"|"+it.road]};val requested=eps?.firstOrNull{it.name==name};if(current?.kind=="movie"&&active!=null&&requested!=null&&eps.size>1){val work=current?:return;playFromCatalog(work,CatalogGroup(active.sourceId,active.site,work.title,Road(active.road,eps)),requested);return};if(current?.provider=="live"){val route=liveRoutes105.firstOrNull{it.first.name+" · "+it.second.name==name};val entry=liveEntry;if(route!=null&&entry!=null)playLive050(entry,route.first.name+"|"+route.second.name)else message("该线路尚未通过解析，可刷新直播线路");return};val work=current?:detail?:return;play(work,name,begin)}
+    fun saveProgress(done:Boolean=false,forcePublish:Boolean=false){if(current?.provider=="live")return;val p=playerInstance?:return;if(playerReleased||!PlaybackOwner.isCurrent(p)||config.incognito)return;val work=current?:return;val candidate=currentCandidate?:return;if(!rendered||p.currentPosition<1000)return;val dur=p.duration.coerceAtLeast(0);val nearEnd=done||(dur>30_000L&&p.currentPosition>=dur-15_000L);val watch=Watch(work,currentEpisode,candidate.site.key,candidate.road,p.videoSize.height.takeIf{it>0}?:candidate.height,p.currentPosition,dur,done=nearEnd,sourceId=candidate.sourceId);users.progress(watch);if(nearEnd){if(work.kind=="tv"){val epNum=Identity.episode(currentEpisode);if(epNum!=null&&user.episodeMarks[episodeRef(work,epNum)]?.watchState!=WatchState.COMPLETED){users.write{markEpisode(work,epNum,state=WatchState.COMPLETED)}}}else if(user.states[work.key]!=WatchState.COMPLETED){setWatchState(work,WatchState.COMPLETED)}};if(nearEnd||forcePublish||System.currentTimeMillis()-lastHomeWrite>15000){lastHomeWrite=System.currentTimeMillis();viewModelScope.launch(Dispatchers.IO){home.publishWatch(watch)}}}
+    fun stop(){stopInternal105(false);message("播放已停止")}
+    private fun stopInternal105(done:Boolean){upNext104=null;WebMedia052.suppressDuringPlayback=false;liveRecovery054?.cancel();addons.clear();qualityJob?.cancel();val previous=current;saveProgress(done=done,forcePublish=true);startupJob?.cancel();sourceJob?.cancel();generation++;playerInstance?.takeIf{!playerReleased}?.let{it.stop();it.clearMediaItems()};PlaybackOwner.clear();PlaybackOwner.stopService(getApplication<Application>());sites.releaseIdleSpider(false);current=null;currentCandidate=null;position=0;duration=0;playing=false;searching=false;streamLoading=false;if(previous!=null){detail=previous;screen="detail"}}
     fun showPlayer(){if(current!=null&&!playerReleased){if(screen!="player"){playbackReturnScreen=screen;playbackReturnWork=detail.takeIf{screen=="detail"}};detail=current;screen="player"}}
-    fun onExternalBackground(){if(pipMode)return;if(!config.background)liveRecovery054?.cancel();qualityJob?.cancel();PlaybackOwner.foreground=false;if(config.background&&current!=null&&PlaybackOwner.serviceRunning){saveProgress(forcePublish=true);return};sites.releaseIdleSpider(false);if(playerReleased)return;val previous=current;saveProgress(forcePublish=true);startupJob?.cancel();sourceJob?.cancel();generation++;searching=false;player.stop();player.clearMediaItems();PlaybackOwner.release(player);PlaybackOwner.stopService(getApplication<Application>());playerReleased=true;playing=false;streamLoading=false;addons.clear();current=null;currentCandidate=null;if(previous!=null){detail=previous;if(screen=="player")screen="detail"}}
-    fun back(){if(screen in listOf("detail","credits")&&backBrowse055())return;screen=when(screen){"credits"->{detail=creditPage055?.owner;detail?.let(details::load);"detail"};"settings","sites"->utilityTrail.removeLastOrNull()?:"home";"player"->{detail=playbackReturnWork?:current;if(playbackReturnScreen=="detail"&&detail!=null&&details.work.value?.key!=detail?.key)details.load(detail!!);restoreFocus="$focusRow|$focusWork";playbackReturnScreen.takeUnless{it=="player"}?:"detail"};"detail"->{if(detailTrail.isNotEmpty()){val prior=detailTrail.removeAt(detailTrail.lastIndex);detail=prior;details.load(prior);return};details.cancelLoad();restoreFocus="$focusRow|$focusWork";origin.takeUnless{it=="detail"||it=="player"}?:"home"};else->"home"}}
+    fun onExternalBackground(){foreground104=false;if(pipMode)return;if(!config.background)liveRecovery054?.cancel();qualityJob?.cancel();PlaybackOwner.foreground=false;if(config.background&&current!=null&&PlaybackOwner.serviceRunning){saveProgress(forcePublish=true);return};sites.releaseIdleSpider(false);val p=playerInstance;if(p==null||playerReleased)return;val previous=current;saveProgress(forcePublish=true);startupJob?.cancel();sourceJob?.cancel();generation++;searching=false;p.stop();p.clearMediaItems();PlaybackOwner.release(p);PlaybackOwner.stopService(getApplication<Application>());playerInstance=null;playerReleased=true;playing=false;streamLoading=false;addons.clear();current=null;currentCandidate=null;if(previous!=null){detail=previous;if(screen=="player")screen="detail"}}
+    fun back(){if(screen in listOf("detail","credits")&&backBrowse055()){if(screen=="home")focusHomeRail104();return};screen=when(screen){"credits"->{detail=creditPage055?.owner;detail?.let(details::load);"detail"};"settings","sites"->utilityTrail.removeLastOrNull()?:"home";"player"->{detail=playbackReturnWork?:current;if(playbackReturnScreen=="detail"&&detail!=null&&details.work.value?.key!=detail?.key)details.load(detail!!);restoreFocus="$focusRow|$focusWork";playbackReturnScreen.takeUnless{it=="player"}?:"detail"};"detail"->{if(detailTrail.isNotEmpty()){val prior=detailTrail.removeAt(detailTrail.lastIndex);detail=prior;details.load(prior);return};details.cancelLoad();restoreFocus="$focusRow|$focusWork";origin.takeUnless{it=="detail"||it=="player"}?:"home"};else->"home"};if(screen=="home")focusHomeRail104()}
     fun toggleMute051(){if(!muted051){unmutedVolume051=player.volume.takeIf{it>0}?:volume.takeIf{it>0}?:.75f;player.volume=0f}else player.volume=unmutedVolume051;muted051=!muted051;db.prefs.edit().putBoolean("player_muted",muted051).putFloat("unmuted_volume",unmutedVolume051).apply()}
     fun seek051(target:Long){if(current?.provider=="live")return;if(!player.isCurrentMediaItemSeekable){val c=currentCandidate;if(c!=null&&c.mimeType=="video/x-matroska")repairSeek051(c,target)else message("此线路未提供可快进索引，请换可快进的版本");return};seekTarget051=if(player.duration>0)target.coerceIn(0,player.duration)else target.coerceAtLeast(0);resume=seekTarget051;position=seekTarget051;lastSeekAt057=android.os.SystemClock.elapsedRealtime();seekRecoveryCount057=0;runCatching{player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)};player.seekTo(seekTarget051)}
     private fun repairSeek051(c:Candidate,target:Long){if(seekJob051?.isActive==true)return;val token=generation;message("正在读取此线路快进索引…");seekJob051=viewModelScope.launch{val patch=try{withContext(Dispatchers.IO){MkvSeek051.load(c)}}catch(e:CancellationException){throw e}catch(_:Exception){null};if(token!=generation||currentCandidate?.identity!=c.identity)return@launch;if(patch==null){if(!player.isCurrentMediaItemSeekable)message("此线路没有可用的快进索引，请切换其他版本");return@launch};if(seekPatches051.size>=12)seekPatches051.clear();seekPatches051[c.episode.url]=patch;seekJob051=null;seekTarget051=target.coerceAtLeast(0);select(c,seekTarget051,false)}}
@@ -553,6 +744,6 @@ class PtvModel(app:Application):AndroidViewModel(app) {
             player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT,false).setOverrideForType(TrackSelectionOverride(picked.first.mediaTrackGroup,listOf(picked.second))).build()
         }
     }
-    override fun onCleared(){liveRecovery054?.cancel();addons.clear();qualityJob?.cancel();stationCheck?.cancel();saveProgress();stopRemoteConfig();details.dispose();sites.close();if(!playerReleased&&!(config.background&&PlaybackOwner.serviceRunning))PlaybackOwner.release(player);users.close()}
+    override fun onCleared(){liveRecovery054?.cancel();addons.clear();qualityJob?.cancel();stationCheck?.cancel();saveProgress();stopRemoteConfig();details.dispose();sites.close();playerInstance?.takeIf{!playerReleased&&!(config.background&&PlaybackOwner.serviceRunning)}?.let{PlaybackOwner.release(it)};playerInstance=null;users.close()}
 }
 

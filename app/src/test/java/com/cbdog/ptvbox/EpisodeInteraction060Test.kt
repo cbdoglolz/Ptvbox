@@ -9,9 +9,9 @@ class EpisodeInteraction060Test {
 
     @Test fun compactEpisodeCardReservesSpaceForRoundWatchMarker(){
         val card=source("src/main/java/com/cbdog/ptvbox/EpisodeCard054.kt")
-        assertTrue(card.contains("width(248.dp).height(244.dp)"))
-        assertTrue(card.contains("Row(Modifier.fillMaxWidth().height(34.dp)"))
-        assertTrue(card.contains("?:\"未播放\""))
+        assertTrue(card.contains("width(248.dp).height(254.dp)"))
+        assertTrue(card.contains("Row(Modifier.fillMaxWidth().height(38.dp)"))
+        assertTrue(card.contains("Text(\"未播放\""))
         assertTrue(card.contains("CircleShape"))
         assertTrue(card.contains("size(34.dp)"))
         assertFalse(card.contains("收藏第${'$'}{ep.number}集"))
@@ -20,7 +20,7 @@ class EpisodeInteraction060Test {
     @Test fun selectedEpisodeAlwaysShowsReachableSynopsisPanel(){
         val seasons=source("src/main/java/com/cbdog/ptvbox/SeasonEpisodes040.kt")
         assertTrue(seasons.contains("focusedEpisode?.let{episode->EpisodeSynopsis060"))
-        assertTrue(seasons.contains("LaunchedEffect(show.id,show.episodes)"))
+        assertTrue(seasons.contains("LaunchedEffect(show.id,show.episodes"))
         assertTrue(seasons.contains("show.episodes.firstOrNull{it.number==number}"))
         assertFalse(seasons.contains("bringIntoView()"))
         assertTrue(seasons.contains("本集暂未提供简介"))

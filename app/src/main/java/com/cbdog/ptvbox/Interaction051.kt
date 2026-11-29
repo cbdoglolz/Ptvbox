@@ -2,11 +2,14 @@ package com.cbdog.ptvbox
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -25,9 +28,60 @@ fun Modifier.outputline051(selected:Boolean,width:androidx.compose.ui.unit.Dp=1.
     var focused by remember{mutableStateOf(false)}
     return onFocusChanged{focused=it.isFocused}.then(if(focused)border(width,SelectionBrush051,shape)else Modifier)
 }
+fun Modifier.trapFocusEdges104(
+ up:Boolean=false,
+ down:Boolean=false,
+ left:Boolean=false,
+ right:Boolean=false
+):Modifier=this.focusProperties{
+ onExit={
+  val block=(up&&requestedFocusDirection==FocusDirection.Up)||
+   (down&&requestedFocusDirection==FocusDirection.Down)||
+   (left&&requestedFocusDirection==FocusDirection.Left)||
+   (right&&requestedFocusDirection==FocusDirection.Right)
+  if(block)cancelFocusChange()
+ }
+}.focusGroup()
 fun lastRow051(focusKey:Any?,dataKeys:Set<Any>,rows:List<Triple<Any,Int,Int>>):Boolean {val last=rows.filter{it.first in dataKeys}.maxByOrNull{it.third}?:return false;return focusKey in dataKeys&&rows.any{it.first==focusKey&&it.second>=0&&it.second==last.second}&&last.first==dataKeys.lastOrNull()}
-fun Modifier.pagedDown051(state:LazyGridState,keys:List<Any>,focused:()->Any?,busy:Boolean,more:Boolean,load:()->Unit)=onPreviewKeyEvent{e->if(e.key==Key.DirectionDown&&lastRow051(focused(),keys.toSet(),state.layoutInfo.visibleItemsInfo.map{Triple(it.key,it.row,it.index)})){if(e.type==KeyEventType.KeyDown&&e.nativeKeyEvent.repeatCount==0&&!busy&&more)load();true}else false}
-@Composable fun MoreHint051(busy:Boolean,more:Boolean,load:()->Unit){Text(if(busy)"正在加载更多…"else if(more)"↓ 最后一行再按向下加载更多 · 触摸可点击这里"else"已显示当前全部内容",color=if(more)PcAccent else LocalCinema.current.muted,fontSize=13.sp,modifier=Modifier.fillMaxWidth().background(LocalCinema.current.surface,RoundedCornerShape(8.dp)).clickable(enabled=!busy&&more,onClick=load).padding(14.dp))}
+fun Modifier.pagedDown051(state:LazyGridState,keys:List<Any>,focused:()->Any?,busy:Boolean,more:Boolean,load:()->Unit)=pagedDown051(state,keys,focused,busy,more,{},load)
+fun Modifier.pagedDown051(state:LazyGridState,keys:List<Any>,focused:()->Any?,busy:Boolean,more:Boolean,onHint:(String)->Unit,load:()->Unit)=onPreviewKeyEvent{e->
+ if(e.key!=Key.DirectionDown)false
+ else{
+  val cur=focused()
+  val visible=state.layoutInfo.visibleItemsInfo
+  val atLastDataRow=cur!=null&&lastRow051(cur,keys.toSet(),visible.map{Triple(it.key,it.row,it.index)})
+  if(atLastDataRow){
+   if(e.type==KeyEventType.KeyDown&&e.nativeKeyEvent.repeatCount==0){
+    if(!busy&&more){onHint("正在加载下一页片单…");load()}
+    else if(!busy&&!more){onHint("已显示当前全部片单")}
+   }
+   true
+  }else if(!state.canScrollForward&&keys.isEmpty()&&visible.isNotEmpty()){
+   true
+  }else false
+ }
+}
+@Composable fun MoreHint051(busy:Boolean,more:Boolean,load:()->Unit){
+ val c=LocalCinema.current
+ Row(
+  Modifier.fillMaxWidth()
+   .background(if(busy)Color(0xFF28204A)else c.surface,RoundedCornerShape(8.dp))
+   .border(1.dp,if(busy||more)PcAccent.copy(alpha=.55f)else c.border,RoundedCornerShape(8.dp))
+   .clickable(enabled=!busy&&more,onClick=load)
+   .padding(horizontal=16.dp,vertical=14.dp),
+  horizontalArrangement=Arrangement.SpaceBetween
+ ){
+  Text(
+   when{
+    busy->"正在加载更多片单，请稍候…"
+    more->"↓ 已到底行 · 再按一次下键加载更多（或点击这里）"
+    else->"已显示当前全部内容"
+   },
+   color=if(busy||more)PcAccent else c.muted,
+   fontSize=13.5.sp
+  )
+ }
+}
 object Episodes051 {
  fun names(kind:String,current:String,selected:Candidate?,candidates:List<Candidate>,roads:Map<String,List<Episode>>,fallbackEpisodes:List<String> = emptyList()):List<String>{
   val entries=selected?.let{roads[it.sourceId]?:roads[it.site.key+"|"+it.road]}.orEmpty()

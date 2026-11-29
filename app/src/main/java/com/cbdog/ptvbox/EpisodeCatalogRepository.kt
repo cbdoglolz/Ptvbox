@@ -87,7 +87,7 @@ class DetailViewModel(private val metadata:Metadata,private val catalogs:Episode
             if(cached!=null&&(id==null||id==cached.id))mutableSeries.value=cached
             if(cached==null)delay(800)
             val tmdbResult=withContext(Dispatchers.IO){metadata.episodeSeries(w,w.season,id){outline->if(token==request){val old=mutableSeries.value?.takeIf{it.id==outline.id}?.episodes.orEmpty().associateBy{it.number};mutableSeries.value=outline.copy(episodes=outline.episodes.map{old[it.number]?:it})}}}
-            val fallback=if(tmdbResult==null&&id==null)doubanSeries(w)else null
+            val fallback=if(tmdbResult==null&&id==null)doubanSeries(w)?.let{base->val dates=withContext(Dispatchers.IO){EpisodeSchedule104.fetchAirDates(w)};EpisodeSchedule104.applyAirDates(base,dates)}else null
             val result=tmdbResult?:fallback
             if(token==request){if(result!=null){mutableSeries.value=result;withContext(Dispatchers.IO){runCatching{metadata.episodeCache055(w).writeText(EpisodeRail055.json(result).toString())}}};mutableWork.value=mutableWork.value?.let(::seasonal);mutableSeriesStatus.value=when{result==null&&w.isUpcoming()->"尚未开播 · 正片集数未公布，不使用其他季目录";result==null->"豆瓣与TMDB均未返回可用集数；仍可从普通来源目录选择";tmdbResult!=null->"TMDB · 第${w.season}季 · ${result.episodes.size}集 · 点击卡片播放";else->"豆瓣目录 · 第${w.season}季 · ${result.episodes.size}集 · 无分集剧照，使用集数占位"}}
         }catch(e:CancellationException){throw e}catch(_:Exception){if(token==request)mutableSeriesStatus.value="季集资料暂不可用，保留已有目录，可刷新重试"}finally{if(token==request)mutableSeriesLoading.value=false}

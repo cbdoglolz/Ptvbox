@@ -12,6 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.semantics.*
@@ -88,10 +90,22 @@ object LiveParser050 {
  AsyncImage(request,label,modifier,contentScale=ContentScale.Fit)
 }
 @Composable fun LiveDetail050(m:PtvModel){val entry=m.liveEntry?:return;val scope=rememberCoroutineScope();var value by remember(entry.work.key){mutableStateOf(entry)};var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")}
- LaunchedEffect(entry.work.key){busy=true;try{value=withContext(Dispatchers.IO){m.sites.liveDetail054(entry)};m.liveEntry=value}catch(e:CancellationException){throw e}catch(e:Exception){error="线路读取失败，可刷新重试"}finally{busy=false}}
- Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(14.dp)){PcSection(value.vod.title,if(busy)"正在解析直播线路，请稍候…"else error);if(busy)Row(Modifier.fillMaxWidth().background(Color(0x336d5ce8),RoundedCornerShape(8.dp)).border(1.dp,PcAccent.copy(alpha=.45f),RoundedCornerShape(8.dp)).padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Text("⏳",fontSize=15.sp);Text("正在向直播/体育源拉取可用线路，请稍候…",color=PcAccent,fontSize=13.sp)};if(value.vod.poster.isNotBlank())LiveLogoImage101(value.vod.poster,value.vod.title,Modifier.fillMaxWidth().height(140.dp))
-  Action(if(LiveParser050.awaitingSignal(value.vod))"尚未开播 · 刷新频道后再试"else"▶ 播放直播",{if(LiveParser050.awaitingSignal(value.vod))m.message("本场未开播或暂无信号，请开播后刷新频道")else m.playLive050(value)});PcSection("全部直播线路","${value.vod.roads.sumOf{it.episodes.size}}条 · 直播不会搜索点播资源站")
-  LazyVerticalGrid(GridCells.Adaptive(260.dp),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){items(value.vod.roads.flatMap{r->r.episodes.map{r to it}},key={it.first.name+"|"+it.second.name+"|"+it.second.url}){(r,e)->Action("${r.name} · ${e.name}",{m.playLive050(value,r.name+"|"+e.name)},Modifier.fillMaxWidth(),maxLines=Int.MAX_VALUE)}}
+ var refresh by remember(entry.work.key){mutableIntStateOf(0)};val playFocus=remember(entry.work.key){FocusRequester()}
+ LaunchedEffect(entry.work.key){withFrameNanos{};playFocus.requestFocus()}
+ LaunchedEffect(entry.work.key,refresh){busy=true;error="";try{value=withContext(Dispatchers.IO){m.sites.liveDetail054(entry,force=refresh>0)};m.liveEntry=value}catch(e:CancellationException){throw e}catch(e:Exception){error="线路读取失败，可刷新重试"}finally{busy=false;withFrameNanos{};playFocus.requestFocus()}}
+ LazyVerticalGrid(GridCells.Adaptive(260.dp),Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(4.dp)){
+  item(span={GridItemSpan(maxLineSpan)}){PcSection(value.vod.title,if(busy)"正在解析直播线路，请稍候…"else error)}
+  item(span={GridItemSpan(maxLineSpan)}){
+  Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+   Action("▶ 播放直播",{if(busy)m.message("正在刷新本场线路，请稍候")else if(LiveParser050.awaitingSignal(value.vod))m.message("本场未开播或暂无信号，请开播后点击右侧刷新")else m.playLive050(value)},Modifier.focusRequester(playFocus))
+   Action(if(busy)"刷新中…"else"↻ 刷新",{if(!busy)refresh++},Modifier.semantics{contentDescription="刷新本场直播"})
+  }
+  }
+  if(busy)item(span={GridItemSpan(maxLineSpan)}){Text("正在向直播/体育源拉取可用线路，请稍候…",color=PcAccent,fontSize=13.sp)}
+  if(LiveParser050.awaitingSignal(value.vod))item(span={GridItemSpan(maxLineSpan)}){Text("尚未开播 / 暂无信号 · 到开播时间后点击刷新",color=PcAccent,fontSize=12.sp)}
+  if(value.vod.poster.isNotBlank())item(span={GridItemSpan(maxLineSpan)}){LiveLogoImage101(value.vod.poster,value.vod.title,Modifier.fillMaxWidth().height(140.dp))}
+  item(span={GridItemSpan(maxLineSpan)}){PcSection("全部直播线路","${value.vod.roads.sumOf{it.episodes.size}}条 · 直播不会搜索点播资源站")}
+  items(value.vod.roads.flatMap{r->r.episodes.map{r to it}},key={it.first.name+"|"+it.second.name+"|"+it.second.url}){(r,e)->Action("${r.name} · ${e.name}",{m.playLive050(value,r.name+"|"+e.name)},Modifier.fillMaxWidth(),maxLines=Int.MAX_VALUE)}
  }
 }
 

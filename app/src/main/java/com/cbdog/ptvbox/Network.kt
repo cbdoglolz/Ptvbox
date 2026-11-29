@@ -72,8 +72,8 @@ class Metadata(private val db:Library,private val tmdbTransport103:(suspend (Str
     }
     internal fun dbWork(j:JSONObject,kind:String):Work {
         val cover=j.optJSONObject("pic")?:j.optJSONObject("images")?:j.optJSONObject("cover")
-        val rawPoster=cover?.optString("large")?.ifBlank{cover.optString("url").ifBlank{cover.optString("normal")}}?:j.optString("cover").takeIf{it.startsWith("http")}.orEmpty().ifBlank{j.optString("cover_url")}
-        val poster=doubanHdImage(rawPoster)
+        val rawPoster=cover?.optString("normal")?.ifBlank{cover.optString("url").ifBlank{cover.optString("large")}}?:j.optString("cover").takeIf{it.startsWith("http")}.orEmpty().ifBlank{j.optString("cover_url")}
+        val poster=rawPoster
         val subtype=j.optString("type").ifBlank{j.optString("subtype")};return Work(j.optString("id"),j.optString("title").ifBlank{j.optString("name")},if(subtype=="tv"||kind=="tv")"tv" else "movie",j.optString("year").ifBlank{Regex("[12][0-9]{3}").find(j.optString("card_subtitle"))?.value.orEmpty()},poster,j.optString("intro").ifBlank{j.optString("summary")},j.optJSONObject("rating")?.optString("value")?.takeIf{it!="null"&&it!="0"}?:"-",original=j.optString("original_title"),aliases=j.arrayStrings("aka"),genres=j.arrayStrings("genres"),season=Identity.season(j.optString("title"))?:1,releaseDate=MetadataQueries040.date(j.opt("pubdate")),votes=j.optJSONObject("rating")?.optInt("count")?:0,episodeCount=j.optInt("episodes_count",0).takeIf{it>0}?:Regex("""(?:集数|总集数)[^\d]*(\d{1,5})""").find(j.optString("episodes_info")+j.optString("intro")+j.optString("summary"))?.groupValues?.get(1)?.toIntOrNull()?:0) 
     }
     internal fun tmdbWork(j:JSONObject,kind:String):Work {val name=j.optString("title").ifBlank{j.optString("name")};val votes=j.optInt("vote_count");val avg=j.optDouble("vote_average",0.0);val ratingText=if(votes>0&&avg>0.0)String.format(java.util.Locale.US,"%.1f",avg)else"-";return Work(j.optString("id"),name,kind,j.optString("release_date").ifBlank{j.optString("first_air_date")}.take(4),j.optString("poster_path").takeIf{it.isNotBlank()&&it!="null"}?.let{"https://image.tmdb.org/t/p/w342$it"}.orEmpty(),j.optString("overview"),ratingText,"tmdb",j.optString("original_title").ifBlank{j.optString("original_name")},season=1,releaseDate=j.optString("release_date").ifBlank{j.optString("first_air_date")},votes=votes,episodeCount=j.optInt("number_of_episodes",0))} 
@@ -90,13 +90,91 @@ class Metadata(private val db:Library,private val tmdbTransport103:(suspend (Str
             if(route.endsWith("recommend")){q["tags"]=factTag?:listOfNotNull(if(provider=="netflix")"Netflix" else null,if(category.startsWith("动画"))"动画" else if(category in listOf("纪录片","综艺"))category else if(kind=="tv")"电视剧" else "电影").joinToString(",");q["sort"]=if(category=="最新"||category=="动画最新")"R" else if(category=="高分")"S"else "U"}else{q["limit"]="20";q["category"]=if(kind=="tv")"tv" else "热门";q["type"]=if(kind=="tv")"tv" else "全部"}
             val json=Net.json(Net.query(root+route,q),doubanHeaders);val rows=json.optJSONArray("items")?:json.optJSONArray("subject_collection_items")?:json.optJSONArray("subjects")?:JSONArray();rows.objects().map{dbWork(it,if(category=="TOP250")"movie"else kind)}
         }
-        return list.filter{it.id.isNotBlank()&&it.title.isNotBlank()&&(includeUpcoming||!it.isUpcoming())}.onEach(db::cache)
+        return list.filter{it.id.isNotBlank()&&it.title.isNotBlank()&&(includeUpcoming||!it.isUpcoming())}.also(db::cacheAll)
+    }
+    suspend fun filterFeed104(provider:String,spec:HomeFilterSpec104,page:Int,includeUpcoming:Boolean=false):List<Work> {
+        val kind=spec.primaryKind()
+        val isMovie=kind=="movie"
+        val list=if(provider=="tmdb"){
+            val baseGenres=buildList{
+                when(spec.entry){
+                    "动画"->add("16")
+                    "纪录片"->add("99")
+                    "综艺"->add("10764")
+                    "儿童"->add(if(isMovie)"10751" else "10762")
+                }
+                spec.genres.mapNotNull{HomeFilterOptions104.tmdbGenreId(it,isMovie)}.forEach{add(it)}
+            }.distinct()
+            val langCodes=spec.languages.mapNotNull{HomeFilterOptions104.tmdbLangCode(it)}.distinct()
+            val regionCodes=spec.regions.mapNotNull{HomeFilterOptions104.tmdbRegionCode(it)}.distinct()
+            val yearRanges=spec.years.mapNotNull{HomeFilterOptions104.yearRange(it)}
+            fun buildParams(lang:String?,region:String?,yr:Pair<String,String>?):Map<String,String>{
+                val q=mutableMapOf("page" to page.toString(),"sort_by" to HomeFilterOptions104.tmdbSortBy(spec.sort,isMovie))
+                if(spec.sort=="rating")q["vote_count.gte"]="100"
+                if(baseGenres.isNotEmpty())q["with_genres"]=baseGenres.joinToString(",")
+                if(!lang.isNullOrBlank())q["with_original_language"]=lang
+                if(!region.isNullOrBlank())q["with_origin_country"]=region
+                val gteKey=if(isMovie)"primary_release_date.gte" else "first_air_date.gte"
+                val lteKey=if(isMovie)"primary_release_date.lte" else "first_air_date.lte"
+                if(yr!=null){
+                    q[gteKey]=yr.first
+                    val today=java.time.LocalDate.now().toString()
+                    q[lteKey]=if(!includeUpcoming&&yr.second>today)today else yr.second
+                }else if(!includeUpcoming){
+                    q[lteKey]=java.time.LocalDate.now().toString()
+                }
+                return q
+            }
+            val langs=langCodes.ifEmpty{listOf(null)}.take(3)
+            val regs=regionCodes.ifEmpty{listOf(null)}.take(3)
+            val yrs=yearRanges.ifEmpty{listOf(null)}.take(3)
+            val combos=buildList{
+                for(l in langs)for(r in regs)for(y in yrs)if(size<4)add(Triple(l,r,y))
+            }
+            combos.flatMap{(l,r,y)->
+                runCatching{tmdb("discover/$kind",buildParams(l,r,y)).optJSONArray("results")?.objects()?.map{tmdbWork(it,kind)}.orEmpty()}.getOrDefault(emptyList())
+            }.distinctBy{it.key}
+        }else{
+            val root="https://m.douban.com/rexxar/api/v2/"
+            val entryTag=when(spec.entry){
+                "电影"->"电影"
+                "剧集"->"电视剧"
+                else->spec.entry
+            }
+            val yearTags=spec.years.map{HomeFilterOptions104.doubanDecadeTag(it)}.distinct()
+            val regTags=spec.regions.filter{it!="其他"}
+            val langTags=spec.languages.filter{it!="其他"}
+            val genreTags=spec.genres
+            val allTags=buildList{
+                if(provider=="netflix")add("Netflix")
+                add(entryTag)
+                addAll(genreTags)
+                addAll(regTags.take(2))
+                addAll(langTags.take(1))
+                addAll(yearTags.take(2))
+            }.distinct()
+            val sel=JSONObject().apply{
+                if(genreTags.isNotEmpty())put("类型",genreTags.first())
+                if(regTags.isNotEmpty())put("地区",regTags.first())
+            }
+            val q=mutableMapOf(
+                "start" to ((page-1)*20).toString(),
+                "count" to "20",
+                "sort" to HomeFilterOptions104.doubanSortCode(spec.sort),
+                "tags" to allTags.joinToString(",")
+            )
+            if(sel.length()>0)q["selected_categories"]=sel.toString()
+            val json=Net.json(Net.query(root+"$kind/recommend",q),doubanHeaders)
+            val rows=json.optJSONArray("items")?:json.optJSONArray("subjects")?:JSONArray()
+            rows.objects().map{dbWork(it,kind)}
+        }
+        return list.filter{it.id.isNotBlank()&&it.title.isNotBlank()&&(includeUpcoming||!it.isUpcoming())}.distinctBy{it.key}.also(db::cacheAll)
     }
     suspend fun search(q:String):List<Work>{
         val local=db.cached().filter{Identity.keyword(it,q)}
         val remote=DoubanSearch055.search(q)
         val tm=if(db.secrets.read("tmdb").isNotBlank())runCatching{tmdb("search/multi",mapOf("query" to q)).optJSONArray("results")?.objects()?.filter{it.optString("media_type") in listOf("movie","tv")}?.map{tmdbWork(it,it.optString("media_type"))}?:emptyList()}.getOrDefault(emptyList())else emptyList()
-        return (local+remote+tm).filter{it.title.isNotBlank()}.distinctBy{it.key}.onEach(db::cache)
+        return (local+remote+tm).filter{it.title.isNotBlank()}.distinctBy{it.key}.also(db::cacheAll)
     }
     suspend fun details(work:Work):Work {
         if(work.provider.startsWith("site_"))return work
@@ -228,11 +306,20 @@ class Sites(private val context:android.content.Context,private val db:Library) 
     fun ordered(work:Work?=null)=SourceRoutePolicy.order(work,all(),settings)
     fun close(){bridge.close()}
     fun releaseIdleSpider(keepAlive:Boolean){if(!keepAlive)bridge.close()}
-    fun all():List<Site>{val built=JSONObject(context.assets.open("default-sites.json").bufferedReader().use{it.readText()}).getJSONArray("sites").objects().map{Site.from(it)};val custom=runCatching{val config=JSONObject(db.secrets.read("source_config"));val jar=config.opt("spider").let{if(it is JSONObject)it.optString("url")else it?.toString().orEmpty()};config.optJSONArray("sites")?.objects()?.map{Site.from(it).let{s->s.copy(group="私人订阅",jar=s.jar.ifBlank{jar})}}?:emptyList()}.getOrDefault(emptyList());val international=JSONObject(context.assets.open("international-sites.json").bufferedReader().use{it.readText()}).getJSONArray("sites").objects().map{Site.from(it)};return (custom+built+international+anime.sites()).distinctBy{it.key}}
+    @Volatile private var cachedSites104:List<Site>?=null
+    fun invalidateSitesCache104(){cachedSites104=null}
+    fun all():List<Site>{
+        cachedSites104?.let{return it}
+        val built=JSONObject(context.assets.open("default-sites.json").bufferedReader().use{it.readText()}).getJSONArray("sites").objects().map{Site.from(it)}
+        val repos=TvBoxRepoStore104.loadSites(context,db)
+        val custom=if(repos.isNotEmpty())repos else runCatching{val config=JSONObject(db.secrets.read("source_config"));val jar=config.opt("spider").let{if(it is JSONObject)it.optString("url")else it?.toString().orEmpty()};config.optJSONArray("sites")?.objects()?.map{Site.from(it).let{s->s.copy(group="私人订阅",jar=s.jar.ifBlank{jar})}}?:emptyList()}.getOrDefault(emptyList())
+        val international=JSONObject(context.assets.open("international-sites.json").bufferedReader().use{it.readText()}).getJSONArray("sites").objects().map{Site.from(it)}
+        return (custom+built+international+anime.sites()).distinctBy{it.key}.also{cachedSites104=it}
+    }
     fun supports(site:Site)=site.type in listOf(0,1,4,8,9,10)||(site.type==3&&site.api.startsWith("csp_"))
     fun enabled(site:Site)=db.prefs.getBoolean("site_${site.key}",true)
     fun toggle(site:Site){db.prefs.edit().putBoolean("site_${site.key}",!enabled(site)).apply()}
-    suspend fun import(url:String):Int {val body=Net.text(url);val count=SubscriptionConfig.validate(body);db.secrets.save("source_config",body);db.secrets.save("subscription",url);return count}
+    suspend fun import(url:String):Int {val body=Net.text(url);val count=SubscriptionConfig.validate(body);db.secrets.save("source_config",body);db.secrets.save("subscription",url);runCatching{TvBoxRepoStore104.importOrDiscover(context,db,"私人TVBox订阅",url,"legacy")};invalidateSitesCache104();return count}
     suspend fun browse(site:Site,category:String="",page:Int=1):JSONObject {return if(site.type==3){val raw=bridge.browse(site,category,page);if(raw.trimStart().startsWith("<"))throw IOException("直播接口返回登录/网页内容，频道JSON不可用；请检查接口访问权限");JSONObject(raw)}else Net.json(Net.query(site.api,mapOf("ac" to "detail","t" to category,"pg" to page.toString())),site.headers)}
     suspend fun search(site:Site,keyword:String):List<Vod> {if(site.type==10)return OneTouch103.search(keyword);if(site.type==9)return anime.search(site,keyword);if(site.type==8)throw IOException("需要作品ID，请从影片详情播放或搜索高清源");if(site.type==3){if(!site.api.startsWith("csp_"))throw IOException("JS规则适配器尚未接入");return bridge.search(site,keyword)};if(site.type !in listOf(0,1,4))throw IOException("此站需要专用插件，尚未接入");val text=Net.text(Net.query(site.api,mapOf("ac" to if(site.type==4)"search"else"detail","wd" to keyword)),site.headers);return parseSiteRows(text)}
     suspend fun detail(site:Site,vod:Vod):Vod {if(site.type==10)return OneTouch103.detail(vod);if(site.type==9)return anime.detail(site,vod);if(vod.roads.any{it.episodes.isNotEmpty()})return vod;if(site.type==3)return try{bridge.detail(site,vod.id)}catch(e:Exception){if(LiveParser050.isPortal(site)&&vod.id.startsWith("http"))vod.copy(roads=listOf(Road("网页直播",listOf(Episode(vod.title,vod.id)))))else throw e};val text=Net.text(Net.query(site.api,mapOf("ac" to "detail","ids" to vod.id)),site.headers);return parseSiteRows(text).firstOrNull()?:vod}

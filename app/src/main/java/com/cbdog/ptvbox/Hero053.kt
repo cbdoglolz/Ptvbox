@@ -36,10 +36,10 @@ internal fun Hero053(
     onEnter: () -> Unit = {},
     select: (Int) -> Unit
 ) {
-    val (base, art) = presented050(m, original)
+    val (base, art) = presented050(m, original, priority = true)
     val w = art?.ratings?.values?.filterNotNull()?.fold(base) { v, r -> v.enriched(r) } ?: base
     val colors = LocalCinema.current
-    val links = m.linkedRatings[w.ratingViewKey]
+    val links = m.presentationStore.ratingsState(w.ratingViewKey).value
     val doubanScore = (if (links?.containsKey("douban") == true) links["douban"] else w.takeIf { it.provider == "douban" })?.rating?.takeIf { it.isNotBlank() && it != "-" }
     val tmdbScore = (if (links?.containsKey("tmdb") == true) links["tmdb"] else w.takeIf { it.provider == "tmdb" })?.takeIf { m.tmdbConfigured }?.rating?.takeIf { it.isNotBlank() && it != "-" }
     var heroFocused by remember { mutableStateOf(false) }

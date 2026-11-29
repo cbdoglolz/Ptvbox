@@ -55,12 +55,13 @@ class SpiderBridge(inputContext:Context){
         }
     }
     private suspend fun spider(site:Site):Spider {
+        PluginUi054.install()
         val key=site.key+"|"+site.jar+"|"+site.ext
         spiders[key]?.let{return it};val loader=loader(site.jar)
         return withContext(Dispatchers.IO){synchronized(locks.getOrPut(key){Any()}){
             spiders[key]?:try{
                 val name=site.api.removePrefix("csp_");val c=loader.loadClass(if(name.contains('.'))name else "com.github.catvod.spider.$name")
-                val s=c.getDeclaredConstructor().newInstance() as Spider;s.siteKey=site.key;s.init(context,site.ext);spiders[key]=s;s
+                val s=c.getDeclaredConstructor().newInstance() as Spider;s.siteKey=site.key;s.init(context,site.ext);PluginUi054.install();spiders[key]=s;s
             }catch(e:Throwable){throw IOException("Spider站点初始化失败：${rootType(e)}")}
         }}
     }

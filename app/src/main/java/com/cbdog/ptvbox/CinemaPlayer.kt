@@ -34,7 +34,7 @@ import kotlinx.coroutines.isActive
  var heldAt by remember{mutableLongStateOf(0)};var restoreSpeed by remember{mutableStateOf<Float?>(null)}
  var seekDirection by remember{mutableIntStateOf(0)};var seekStartedAt by remember{mutableLongStateOf(0)}
  var seekRevision by remember{mutableIntStateOf(0)};var seekHolding by remember{mutableStateOf(false)}
-  var chromeFocused by remember{mutableStateOf(false)};var touchBoost by remember{mutableStateOf(false)}
+  var nextFocused104 by remember{mutableStateOf(false)};var chromeFocused by remember{mutableStateOf(false)};var touchBoost by remember{mutableStateOf(false)}
  val series by m.details.series.collectAsState()
  fun closePanel(){if(panelTrail.isNotEmpty()){overlay=overlay.copy(panel=panelTrail.last());panelTrail=panelTrail.dropLast(1)}else{restoreControl=when(overlay.panel){"sources"->"播放线路";"episodes"->if(m.current?.provider=="live")"直播线路"else"选集";"audio"->"音轨";"subtitles"->"字幕";"volume"->"音量";"speed"->"倍速";"scale"->"画面比例";else->""};overlay=overlay.copy(panel="")};interaction=android.os.SystemClock.uptimeMillis()}
  fun back(){seekDirection=0;seekHolding=false;if(overlay.controls||overlay.panel.isNotBlank()||overlay.previewMs!=null){overlay=PlayerOverlay(controls=false);panelTrail=emptyList();restoreControl=""}else m.back()}
@@ -48,12 +48,13 @@ import kotlinx.coroutines.isActive
  LaunchedEffect(m.pipMode){if(m.pipMode){seekDirection=0;seekHolding=false;overlay=PlayerOverlay(controls=false);panelTrail=emptyList()}}
  LaunchedEffect(seekDirection){if(seekDirection==0)return@LaunchedEffect;delay(320);while(isActive&&seekDirection!=0){val held=android.os.SystemClock.elapsedRealtime()-seekStartedAt;delay(SeekPolicy057.repeatDelayMs(held));if(seekDirection==0)break;val step=SeekPolicy057.stepForHeld(android.os.SystemClock.elapsedRealtime()-seekStartedAt);overlay=overlay.copy(previewMs=((overlay.previewMs?:m.position)+seekDirection*step).coerceIn(0,m.duration.coerceAtLeast(0)));seekRevision++}}
  LaunchedEffect(seekRevision,seekHolding){if(overlay.previewMs!=null&&!seekHolding){delay(SeekPolicy057.DEBOUNCE_COMMIT_MS);if(overlay.previewMs!=null&&!seekHolding)commitSeek()}}
- LaunchedEffect(overlay.controls,overlay.panel){withFrameNanos{};runCatching{if(overlay.panel.isBlank()){if(overlay.controls){if(restoreControl.isBlank())tools.requestFocus()}else root.requestFocus()}}}
+ LaunchedEffect(overlay.controls,overlay.panel){withFrameNanos{};runCatching{if(overlay.panel.isBlank()){if(overlay.controls){if(restoreControl.isBlank())tools.requestFocus()}else if(m.upNext104==null)root.requestFocus()}}}
  LaunchedEffect(overlay,m.playing,interaction){if(overlay.controls&&overlay.panel.isBlank()&&overlay.previewMs==null&&m.playing){delay(5000);overlay=overlay.copy(controls=false)}}
  BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).focusRequester(root).onPreviewKeyEvent{e->
   val down=e.type==KeyEventType.KeyDown;val up=e.type==KeyEventType.KeyUp;if(down)interaction=android.os.SystemClock.uptimeMillis()
   if(e.key==Key.Back){if(up)back();true}
   else if(e.key in listOf(Key.MediaPlayPause,Key.MediaPause,Key.MediaPlay)){if(down){if(e.key==Key.MediaPause)m.player.pause()else if(e.key==Key.MediaPlay)m.player.play()else if(m.player.playWhenReady)m.player.pause()else m.player.play();overlay=overlay.copy(controls=true)};true}
+  else if(nextFocused104&&m.upNext104!=null&&overlay.panel.isBlank()&&e.key in listOf(Key.DirectionCenter,Key.Enter))false
   else if(overlay.panel.isNotBlank())false
   else if(overlay.controls&&!chromeFocused){
    when(e.key){Key.DirectionCenter,Key.Enter->{if(down){if(m.playing)m.player.pause()else m.player.play()};true};else->false}
@@ -69,6 +70,9 @@ import kotlinx.coroutines.isActive
   }}else false
  }.focusable().pointerInput(Unit){awaitPointerEventScope{while(true){val e=awaitPointerEvent(PointerEventPass.Initial);if(e.changes.any{it.pressed})interaction=android.os.SystemClock.uptimeMillis()}}}){
   val compact=maxHeight<430.dp
+  m.preferencesRevision
+  val clock104=m.config.flag("player_clock",true)
+  LaunchedEffect(m.upNext104?.session){nextFocused104=false;if(m.upNext104!=null&&overlay.panel.isBlank()){overlay=overlay.copy(controls=false,previewMs=null)}else if(m.upNext104==null&&overlay.panel.isBlank()&&!overlay.controls){withFrameNanos{};root.requestFocus()}}
   PlayerSurface040(m)
   MediaOverlay053(m)
    PlayerTouchLayer060(
@@ -82,8 +86,8 @@ import kotlinx.coroutines.isActive
    )
   if(overlay.controls){
    Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color(0xb8101019)).padding(if(compact)10.dp else 18.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-    val current=m.current;val episodeNumber=Identity.episode(m.currentEpisode);val episodeMeta=series?.episodes?.firstOrNull{it.season==current?.season&&it.number==episodeNumber};val logo=current?.let{m.presentations[it.ratingViewKey]?.logo}.orEmpty()
-    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+    val current=m.current;val episodeNumber=Identity.episode(m.currentEpisode);val episodeMeta=series?.episodes?.firstOrNull{it.season==current?.season&&it.number==episodeNumber};val logo=current?.let{m.presentationStore.peekPresentation(it.ratingViewKey)?.logo}.orEmpty()
+    Row(Modifier.padding(end=if(clock104)90.dp else 0.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
      if(logo.isNotBlank())AsyncImage(logo,current?.title,Modifier.widthIn(max=260.dp).height(if(compact)38.dp else 52.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)else Text(current?.title.orEmpty(),color=Color.White,fontSize=if(compact)17.sp else 23.sp,maxLines=1)
      if(current?.kind=="tv")Text("第${current.season}季 · ${episodeNumber?.let{"第${it}集"}?:m.currentEpisode}",color=Color(0xffd8c8ff),fontSize=if(compact)12.sp else 14.sp,maxLines=1)
      episodeMeta?.title?.takeIf{it.isNotBlank()&&!Identity.sameEpisode(it,m.currentEpisode)}?.let{Text(it,color=Color.White,fontSize=if(compact)12.sp else 16.sp,maxLines=1,modifier=Modifier.weight(1f))}
@@ -125,7 +129,12 @@ import kotlinx.coroutines.isActive
    if(m.notice.isNotBlank())Text(m.notice,color=PcAccent,fontSize=12.sp,maxLines=2,modifier=Modifier.align(Alignment.TopEnd).padding(top=if(m.addons.badge.isNotBlank())76.dp else 16.dp,end=16.dp).widthIn(max=420.dp).background(Color(0xc0201a32),RoundedCornerShape(8.dp)).padding(10.dp))
   }
   SubtitleBadge053(m,Modifier.align(Alignment.TopEnd).padding(top=if(overlay.controls)if(compact)62.dp else 110.dp else 12.dp,end=18.dp))
-  if(m.streamLoading)Text("连接 / 缓冲中…",color=Color.White,modifier=Modifier.align(Alignment.Center).background(Color(0xbb11111b),RoundedCornerShape(8.dp)).padding(16.dp))
+  if(!m.pipMode){
+   if(clock104&&overlay.controls)PlayerClock104(Modifier.align(Alignment.TopEnd).padding(top=12.dp,end=18.dp))
+   if(m.config.flag("player_thin_progress",true)&&m.current?.provider!="live")ThinProgress104(m,Modifier.align(Alignment.BottomCenter))
+   m.upNext104?.takeIf{!overlay.controls&&overlay.panel.isBlank()&&overlay.previewMs==null}?.let{next->UpNextCard104(m,next,Modifier.align(Alignment.BottomStart).padding(start=14.dp,bottom=14.dp),onFocused={nextFocused104=it})}
+  }
+  if(m.streamLoading){if(m.current?.provider=="live"&&m.liveDeadline105>0)LiveCountdown105(m.liveDeadline105,Modifier.align(Alignment.Center))else Text("连接 / 缓冲中…",color=Color.White,modifier=Modifier.align(Alignment.Center).background(Color(0xbb11111b),RoundedCornerShape(8.dp)).padding(16.dp))}
   if(m.current!=null&&m.current?.provider!="live"&&m.duration>0&&!m.playing&&!m.streamLoading&&overlay.previewMs==null)Column(Modifier.align(Alignment.Center).background(Color(0xb312111b),RoundedCornerShape(10.dp)).padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){Text("已暂停",color=Color.White,fontSize=16.sp);Text("${clock(m.position)} / ${clock(m.duration)}",color=PcAccent,fontSize=22.sp)}
   overlay.previewMs?.let{time->val deltaSec=(time-m.position)/1000L;val deltaText=if(deltaSec>=0)"+${deltaSec}秒"else"${deltaSec}秒";Column(Modifier.align(Alignment.Center).background(Color(0xdd151321),RoundedCornerShape(12.dp)).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){Text("${clock(time)} / ${clock(m.duration)}",color=Color.White,fontSize=30.sp);Text("$deltaText · 停顿自动跳转 · 确认立刻跳 · 返回取消",color=PcAccent,fontSize=13.sp)}}
   restoreSpeed?.let{Text("临时 2.5×",color=Color.White,modifier=Modifier.align(Alignment.Center).background(Color(0xaa11111b)).padding(14.dp))}

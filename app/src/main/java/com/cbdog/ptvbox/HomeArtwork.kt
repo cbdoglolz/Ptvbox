@@ -18,7 +18,7 @@ import java.security.MessageDigest
 
 /** Public poster thumbnails only. Never exposes the database, credentials or private files. */
 class HomeArtwork(private val context:Context){
-    companion object { private val downloads=Semaphore(4) }
+    companion object { private val downloads=Semaphore(2) }
     fun trim(protectedNames:Set<String>){
         val files=File(context.filesDir,"home-art").listFiles()?.filter{it.isFile&&it.name.matches(Regex("[0-9a-f]{64}\\.jpg"))}.orEmpty()
         var total=files.sumOf{it.length()}

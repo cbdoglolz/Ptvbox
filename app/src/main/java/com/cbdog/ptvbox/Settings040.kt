@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -14,9 +15,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -84,7 +87,7 @@ import java.util.concurrent.atomic.AtomicInteger
         }
         InputButton(
             {m.settingChanged(key,!current)},
-            Modifier.border(1.dp,if(current)PcGreen.copy(alpha=.7f)else c.border,RoundedCornerShape(20.dp)),
+            Modifier.semantics{contentDescription=title}.border(1.dp,if(current)PcGreen.copy(alpha=.7f)else c.border,RoundedCornerShape(20.dp)),
             shape=androidx.tv.material3.ButtonDefaults.shape(RoundedCornerShape(20.dp)),
             focusRadius=20.dp,
             colors=ptvButtonColors(if(current)androidx.compose.ui.graphics.Color(0x332ee08c)else c.raised,if(current)PcGreen else c.muted),
@@ -112,13 +115,20 @@ import java.util.concurrent.atomic.AtomicInteger
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable internal fun Settings040(m:PtvModel){
     val context=LocalContext.current
     val c=LocalCinema.current
     val contentFocus=remember{FocusRequester()}
+    val navFocusMap104=remember{SettingsInventory.sections.associate{it.id to FocusRequester()}}
+    val remoteNavFocus104=navFocusMap104.getValue("remote")
+    var rightPanelFocused104 by remember{mutableStateOf(false)}
     val focusManager=LocalFocusManager.current
     val scope=rememberCoroutineScope()
     val section=m.settingsSection.takeIf{id->SettingsInventory.sections.any{it.id==id}}?:"remote"
+    androidx.activity.compose.BackHandler(enabled=rightPanelFocused104){
+        runCatching{navFocusMap104[section]?.requestFocus()}
+    }
     val sectionScrolls=SettingsInventory.sections.map{item->key(item.id){item.id to rememberSaveable(saver=LazyListState.Saver){LazyListState()}}}.toMap()
     val scroll=sectionScrolls.getValue(section)
     val addChannel=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){m.message("频道显示由系统自定义主屏幕管理")}
@@ -139,6 +149,7 @@ import java.util.concurrent.atomic.AtomicInteger
         }
     }
 
+    LaunchedEffect(m.settingsEntryRequest104){if(m.settingsEntryRequest104>0&&section=="remote"){scroll.scrollToItem(0);withFrameNanos{};runCatching{remoteNavFocus104.requestFocus()}}}
     fun selectSection(id:String){
         if(m.settingsSection!=id){
             m.settingsSection=id
@@ -153,10 +164,13 @@ import java.util.concurrent.atomic.AtomicInteger
         }
     }
 
-    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        PcSection("设置","Ptvbox ${BuildConfig.VERSION_NAME} · ${m.config.budget.name}配置档位")
+    Column(Modifier.fillMaxSize().focusProperties{onExit={if(requestedFocusDirection==FocusDirection.Down)cancelFocusChange()}}.focusGroup(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        PcSection("设置","Ptvbox ${BuildConfig.VERSION_NAME} · ${m.config.budget.name}配置档位 · 左侧按确认键切换右侧页面")
         Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(14.dp)){
-            LazyColumn(Modifier.width(168.dp).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            LazyColumn(
+                Modifier.width(168.dp).fillMaxHeight().focusProperties{onExit={if(requestedFocusDirection==FocusDirection.Down)cancelFocusChange()}}.focusGroup(),
+                verticalArrangement=Arrangement.spacedBy(6.dp)
+            ){
                 items(SettingsInventory.sections,key={it.id}){item->
                     var leftFocused by remember(item.id){mutableStateOf(false)}
                     val configuredDot=when(item.id){
@@ -168,9 +182,12 @@ import java.util.concurrent.atomic.AtomicInteger
                     }
                     InputButton(
                         {selectSection(item.id)},
-                        Modifier.fillMaxWidth().heightIn(min=48.dp).border(1.dp,if(section==item.id)PcAccent.copy(alpha=.6f)else androidx.compose.ui.graphics.Color.Transparent,RoundedCornerShape(8.dp)).selection051(section==item.id)
-                            .onFocusChanged{leftFocused=it.isFocused;if(it.isFocused)selectSection(item.id)}
-                            .onKeyEvent{if(it.type==KeyEventType.KeyDown&&it.key==Key.DirectionRight){selectSection(item.id);moveFocusToContent();true}else false},
+                        Modifier.fillMaxWidth().heightIn(min=48.dp)
+                            .focusRequester(navFocusMap104.getValue(item.id))
+                            .border(1.dp,if(section==item.id)PcAccent.copy(alpha=.6f)else androidx.compose.ui.graphics.Color.Transparent,RoundedCornerShape(8.dp))
+                            .selection051(section==item.id)
+                            .onFocusChanged{leftFocused=it.isFocused}
+                            .onKeyEvent{if(it.type==KeyEventType.KeyDown&&it.key==Key.DirectionRight){moveFocusToContent();true}else false},
                         shape=androidx.tv.material3.ButtonDefaults.shape(RoundedCornerShape(8.dp)),
                         focusRadius=8.dp,
                         colors=ptvButtonColors(if(section==item.id)c.raised else androidx.compose.ui.graphics.Color.Transparent,c.text),
@@ -184,7 +201,23 @@ import java.util.concurrent.atomic.AtomicInteger
                 }
             }
             LazyColumn(
-                Modifier.weight(1f).focusRequester(contentFocus).focusRestorer(),
+                Modifier.weight(1f)
+                    .focusRequester(contentFocus)
+                    .focusRestorer()
+                    .onFocusChanged{rightPanelFocused104=it.hasFocus}
+                    .focusProperties{
+                        onExit={
+                            when(requestedFocusDirection){
+                                FocusDirection.Down->cancelFocusChange()
+                                FocusDirection.Left->{
+                                    runCatching{navFocusMap104[section]?.requestFocus()}
+                                    cancelFocusChange()
+                                }
+                                else->{}
+                            }
+                        }
+                    }
+                    .focusGroup(),
                 state=scroll,
                 verticalArrangement=Arrangement.spacedBy(12.dp),
                 contentPadding=PaddingValues(3.dp,3.dp,8.dp,20.dp)
@@ -217,7 +250,36 @@ import java.util.concurrent.atomic.AtomicInteger
                     }
                     "interface"->{
                         item{SettingsCard("主题与海报操作","点选海报先进入详情，播放按钮才开始播放。"){FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){PcChip("奈飞 · 蓝黑紫",!m.lightTheme,{m.settingChanged("light_theme",false)});PcChip("豆瓣 · 纯白",m.lightTheme,{m.settingChanged("light_theme",true)})};Text("海报与片名进入作品详情；播放操作只从详情或播放器开始。",color=c.muted,fontSize=12.sp)}}
-                        item{SettingsCard("界面"){SettingToggle(m,"始终显示导航文字","drawer_pinned",false);SettingChoices(m,"搜索结果样式","search_display",listOf("sites" to "站点切换","groups" to "分组纵览"),"sites");SettingToggle(m,"进入详情预加载普通线路","preload_catalog",false,"关闭后点击“查找普通线路与选集”再查询")}}
+                        item{SettingsCard("界面"){
+                            SettingToggle(m,"始终显示导航文字","drawer_pinned",false)
+                            SettingChoices(m,"搜索结果样式","search_display",listOf("sites" to "站点切换","groups" to "分组纵览"),"sites")
+                            SettingToggle(m,"进入详情预加载普通线路","preload_catalog",false,"关闭后点击“查找普通线路与选集”再查询")
+                            run{
+                                m.preferencesRevision
+                                val curDef=m.config.episodeDetailsDefaultExpanded
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+                                    Column(Modifier.weight(1f)){
+                                        Text("单集详情默认展开",color=c.text,fontSize=14.sp)
+                                        Text("默认折叠为紧凑季/集数字网格以减少设备卡顿；详情页切换后会自动记住上次状态",color=c.muted,fontSize=12.sp,maxLines=2)
+                                    }
+                                    InputButton(
+                                        {val next=!curDef;m.config.set("episode_details_last_expanded","");m.settingChanged("episode_details_default_expanded",next)},
+                                        Modifier.semantics{contentDescription="单集详情默认展开"}.border(1.dp,if(curDef)PcGreen.copy(alpha=.7f)else c.border,RoundedCornerShape(20.dp)),
+                                        shape=androidx.tv.material3.ButtonDefaults.shape(RoundedCornerShape(20.dp)),
+                                        focusRadius=20.dp,
+                                        colors=ptvButtonColors(if(curDef)androidx.compose.ui.graphics.Color(0x332ee08c)else c.raised,if(curDef)PcGreen else c.muted),
+                                        contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)
+                                    ){
+                                        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                            Box(Modifier.width(30.dp).height(16.dp).background(if(curDef)PcGreen.copy(alpha=.45f)else c.border,RoundedCornerShape(10.dp)).padding(2.dp)){
+                                                Box(Modifier.size(12.dp).align(if(curDef)androidx.compose.ui.Alignment.CenterEnd else androidx.compose.ui.Alignment.CenterStart).background(if(curDef)PcGreen else c.muted,androidx.compose.foundation.shape.CircleShape))
+                                            }
+                                            Text(if(curDef)"展开"else"折叠",color=if(curDef)PcGreen else c.text.copy(alpha=.78f),fontSize=12.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }}
                         item{
                             val notifOn=NotificationGuide102.notificationsEnabled(context)
                             SettingsCard("系统通知与插件弹窗说明","Android 13+ 默认关闭通知；Android 11 关闭系统通知仅拦截通知栏（前台插件文字气泡由系统直接渲染）。Ptvbox 已自动跳过未授权网盘站并在起播后立刻停扫以大幅减少插件弹窗。"){
@@ -233,6 +295,11 @@ import java.util.concurrent.atomic.AtomicInteger
                         item{ConfigValueCard("直播订阅地址",m.configurationValues052["live_subscription"].orEmpty(),"配置",note="支持TXT、M3U或含lives的TVBox JSON。",onSave={m.saveLiveConfiguration(it)},onClear={m.clearStoredConfiguration("live_subscription")})}
                     }
                     "playback"->{
+                        item{SettingsCard("播放常驻显示与续播","时间使用24小时制；下一集倒计时与播放进度同步，暂停时停住。"){
+                            SettingToggle(m,"底部常驻细进度条","player_thin_progress",true)
+                            SettingToggle(m,"播放菜单右上角时间","player_clock",true,"呼出播放菜单时显示24小时制时间")
+                            SettingToggle(m,"自动播放下一集","auto_next_episode",true,"结束前15秒显示下一集封面，按确认键可立即播放；优先尝试上一集站点")
+                        }}
                         item{SettingsCard("自动选源","先按站点分组优先级，再按当前播放偏好检测线路；Netflix 作品优先搜国际高清（HDHUB）。"){Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){PcChip("速度优先",m.preference=="speed",{m.changePreference("speed")});PcChip("高清优先",m.preference=="quality",{m.changePreference("quality")})};SettingNumbers(m,"搜索并发","search_parallel",listOf(4,6,10,12,20),m.config.budget.parallel,"路");Column(verticalArrangement=Arrangement.spacedBy(7.dp)){Text("找到可用源后自动停扫",color=c.text,fontSize=14.sp);FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){val curStop=m.config.sourceStopCount;listOf(1 to "1条",2 to "2条",3 to "3条",5 to "5条",8 to "8条",0 to "不限制").forEach{(n,label)->PcChip(label,curStop==n,{m.settingChanged("source_stop_count",n)})}}}}}
                         item{
                             m.preferencesRevision
@@ -314,7 +381,7 @@ import java.util.concurrent.atomic.AtomicInteger
     val scope=rememberCoroutineScope()
     var status by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
-    var replaceConfiguration by remember{mutableStateOf(false)}
+    var replaceConfiguration by remember{mutableStateOf(true)}
     var candidate by remember{mutableStateOf<JSONObject?>(null)}
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
         if(uri!=null)scope.launch{busy=true;try{withContext(Dispatchers.IO){context.contentResolver.openOutputStream(uri,"w")!!.use{it.write(UserBackup.encodeTransfer(m.db))}};status="无密码迁移文件已写入所选位置"}catch(_:Exception){status="导出失败，用户数据未改变"}finally{busy=false}}
@@ -333,7 +400,7 @@ import java.util.concurrent.atomic.AtomicInteger
             Text(if(busy)"正在处理，请稍候…"else status,color=PcAccent,fontSize=13.sp)
             candidate?.let{data->
                 PcChip(if(replaceConfiguration)"以备份替换现有配置和凭据 ✓"else"保留现有配置和凭据",replaceConfiguration,{replaceConfiguration=!replaceConfiguration})
-                Action("确认合并还原",{if(!busy)scope.launch{busy=true;try{val count=withContext(Dispatchers.IO){UserBackup.restore(m.db,data,replaceConfiguration)};m.configurationChanged();status="已合并${count}条记录";candidate=null}catch(_:Exception){status="还原未完成，原有记录未清除"}finally{busy=false}}})
+                Action("确认合并还原",{if(!busy)scope.launch{busy=true;try{val count=withContext(Dispatchers.IO){UserBackup.restore(m.db,data,replaceConfiguration)};m.afterBackupRestore104();status="已合并${count}条记录，全部设置与 Key 已生效";candidate=null}catch(_:Exception){status="还原未完成，原有记录未清除"}finally{busy=false}}})
             }
             Action("关闭",{if(!busy)close()})
         }

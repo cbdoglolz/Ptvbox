@@ -20,9 +20,11 @@ class Library(private val appContext:Context,name:String="ptvbox-library.db"):SQ
     val episodeCacheDir055 get()=java.io.File(appContext.cacheDir,"episode-series055").apply{mkdirs()}
     val detailCacheDir get()=java.io.File(appContext.cacheDir,"detail-metadata060").apply{mkdirs()}
     val userMediaDir get()=java.io.File(appContext.filesDir,"user-media").apply{mkdirs()}
+    val tvBoxReposDir get()=java.io.File(appContext.filesDir,"tvbox_repos").apply{mkdirs()}
     val prefs=appContext.getSharedPreferences("preferences",Context.MODE_PRIVATE)
     val secrets=SecretStore(appContext)
     val changes=kotlinx.coroutines.flow.MutableStateFlow(0L)
+    override fun onConfigure(db:SQLiteDatabase){super.onConfigure(db);runCatching{db.enableWriteAheadLogging()}}
     override fun onCreate(db:SQLiteDatabase){
         db.execSQL("CREATE TABLE works(k TEXT PRIMARY KEY,j TEXT NOT NULL)")
         db.execSQL("CREATE TABLE favorites(k TEXT PRIMARY KEY)")
@@ -64,9 +66,11 @@ class Library(private val appContext:Context,name:String="ptvbox-library.db"):SQ
     private fun issue(db:SQLiteDatabase,table:String,key:String){db.execSQL("INSERT OR REPLACE INTO migration_issues VALUES(?,?,?)",arrayOf(table,key,"Unresolved legacy record retained in original table"))}
     private fun aliasKeys(db:SQLiteDatabase,key:String)=db.rawQuery("SELECT k FROM aliases_v2 WHERE legacy=?",arrayOf(key)).use{c->buildList{while(c.moveToNext())add(c.getString(0))}}
     private fun putWork(db:SQLiteDatabase,w:Work){
-        val prior=db.rawQuery("SELECT media_id,j FROM media_v2 WHERE k=?",arrayOf(w.key)).use{c->if(c.moveToFirst())c.getString(0) to Work.from(JSONObject(c.getString(1)))else null}
-        val merged=prior?.second?.let{p->w.copy(overview=w.overview.ifBlank{p.overview},poster=w.poster.ifBlank{p.poster},original=w.original.ifBlank{p.original},aliases=(w.aliases+p.aliases).distinct(),backdrop=w.backdrop.ifBlank{p.backdrop},people=w.people.ifEmpty{p.people})}?:w
-        db.insertWithOnConflict("media_v2",null,ContentValues().apply{put("k",w.key);put("media_id",prior?.first?:java.util.UUID.randomUUID().toString());put("j",merged.json().toString())},SQLiteDatabase.CONFLICT_REPLACE)
+        val prior=db.rawQuery("SELECT media_id,j FROM media_v2 WHERE k=?",arrayOf(w.key)).use{c->if(c.moveToFirst())Triple(c.getString(0),c.getString(1),Work.from(JSONObject(c.getString(1))))else null}
+        val merged=prior?.third?.let{p->w.copy(overview=w.overview.ifBlank{p.overview},poster=w.poster.ifBlank{p.poster},original=w.original.ifBlank{p.original},aliases=(w.aliases+p.aliases).distinct(),backdrop=w.backdrop.ifBlank{p.backdrop},people=w.people.ifEmpty{p.people})}?:w
+        val encoded=merged.json().toString()
+        if(prior!=null&&prior.second==encoded)return
+        db.insertWithOnConflict("media_v2",null,ContentValues().apply{put("k",w.key);put("media_id",prior?.first?:java.util.UUID.randomUUID().toString());put("j",encoded)},SQLiteDatabase.CONFLICT_REPLACE)
         db.execSQL("INSERT OR IGNORE INTO aliases_v2 VALUES(?,?)",arrayOf(w.legacyKey,w.key))
     }
     private fun episodeKey(w:Work,name:String,source:String="legacy")=w.key+"@"+w.season+"@"+(if(w.kind=="movie")"movie"else Identity.episode(name)?.let{"regular:$it"}?:"source:$source:${Identity.normalize(name)}")
@@ -82,6 +86,7 @@ class Library(private val appContext:Context,name:String="ptvbox-library.db"):SQ
     private val sessionId=java.util.UUID.randomUUID().toString()
     private inline fun transaction(action:(SQLiteDatabase)->Unit){val db=writableDatabase;db.beginTransaction();try{action(db);db.setTransactionSuccessful()}finally{db.endTransaction()};changes.value=changes.value+1}
     @Synchronized fun cache(w:Work){putWork(writableDatabase,w)}
+    @Synchronized fun cacheAll(works:List<Work>){if(works.isEmpty())return;val db=writableDatabase;db.beginTransaction();try{works.forEach{putWork(db,it)};db.setTransactionSuccessful()}finally{db.endTransaction()}}
     fun markedWorks()=readableDatabase.rawQuery("SELECT m.j FROM media_v2 m INNER JOIN state_v2 s ON s.k=m.k ORDER BY m.rowid DESC",null).use{c->buildList{while(c.moveToNext())add(Work.from(JSONObject(c.getString(0))))}}
     fun cached()=readableDatabase.rawQuery("SELECT j FROM media_v2",null).use{c->buildList{while(c.moveToNext())add(Work.from(JSONObject(c.getString(0))))}}
     fun resolve(key:String):Work?{val db=readableDatabase;val keys=aliasKeys(db,key);val resolved=if(keys.size==1)keys.single()else key;return db.rawQuery("SELECT j FROM media_v2 WHERE k=? OR media_id=?",arrayOf(resolved,resolved)).use{if(it.moveToFirst())Work.from(JSONObject(it.getString(0)))else null}}
@@ -127,8 +132,9 @@ class Library(private val appContext:Context,name:String="ptvbox-library.db"):SQ
 class SecretStore(context:Context) {
     companion object { private val keyLock=Any() }
     private val prefs=context.getSharedPreferences("encrypted_credentials",Context.MODE_PRIVATE)
+    private val cache=java.util.concurrent.ConcurrentHashMap<String,String>()
     fun names():Set<String> = prefs.all.keys.toSet()
     private fun key():SecretKey = synchronized(keyLock) {val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)};(store.getKey("ptvbox.credentials",null) as? SecretKey)?:KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply{init(KeyGenParameterSpec.Builder("ptvbox.credentials",KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())}.generateKey()}
-    fun save(name:String,value:String){val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());val encrypted=cipher.iv+cipher.doFinal(value.toByteArray());prefs.edit().putString(name,Base64.encodeToString(encrypted,Base64.NO_WRAP)).apply()}
-    fun read(name:String):String=runCatching{val data=Base64.decode(prefs.getString(name,null)?:return "",Base64.NO_WRAP);val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,data.copyOfRange(0,12)));String(cipher.doFinal(data.copyOfRange(12,data.size)))}.getOrDefault("")
+    fun save(name:String,value:String){val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());val encrypted=cipher.iv+cipher.doFinal(value.toByteArray());prefs.edit().putString(name,Base64.encodeToString(encrypted,Base64.NO_WRAP)).apply();cache[name]=value}
+    fun read(name:String):String{cache[name]?.let{return it};val raw=prefs.getString(name,null);if(raw==null){cache[name]="";return ""};val decoded=runCatching{val data=Base64.decode(raw,Base64.NO_WRAP);val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,data.copyOfRange(0,12)));String(cipher.doFinal(data.copyOfRange(12,data.size)))}.getOrDefault("");cache[name]=decoded;return decoded}
 }

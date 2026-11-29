@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -67,17 +68,28 @@ class MainActivity:ComponentActivity(){
 internal val LocalRailFocus=staticCompositionLocalOf<FocusRequester?>{null}
 internal val LocalSearchRailFocus=staticCompositionLocalOf<FocusRequester?>{null}
 
-@Composable private fun TvApp(m:PtvModel,voice:()->Unit){
+@Composable internal fun TvApp(m:PtvModel,voice:()->Unit){
     val pages=rememberSaveableStateHolder()
     val contentFocus=remember{FocusRequester()}
     val railFocus=remember{FocusRequester()}
-    val searchRailFocus=remember{FocusRequester()}
-    BackHandler{m.back()}
+    val railItemReqs=remember{listOf("home","anime","live","search","favorites","history","sites","settings").associateWith{FocusRequester()}}
+    val searchRailFocus=railItemReqs.getValue("search")
+    val homeRailFocus104=railItemReqs.getValue("home")
+    var rightAreaFocused by remember{mutableStateOf(false)}
+    val railScreens=setOf("home","anime","live","sports","search","favorites","history","sites","settings")
+    BackHandler{
+        if(m.screen in railScreens&&rightAreaFocused){
+            val railKey=if(m.screen=="sports")"live" else m.screen
+            runCatching{railItemReqs[railKey]?.requestFocus()}
+        }else{
+            m.back()
+        }
+    }
     CompositionLocalProvider(LocalRailFocus provides railFocus, LocalSearchRailFocus provides searchRailFocus){
     Box(Modifier.fillMaxSize().background(LocalCinema.current.background).onPreviewKeyEvent{if(it.type==KeyEventType.KeyDown&&it.key in listOf(Key.DirectionUp,Key.DirectionDown,Key.DirectionLeft,Key.DirectionRight))m.restoreFocus="";false}){
         Row(Modifier.fillMaxSize()){
-            if(m.screen!="player")NavigationRail(m,Modifier.focusRequester(railFocus),searchRailFocus)
-            Column(Modifier.weight(1f).fillMaxHeight().padding(if(m.screen in listOf("player","detail"))0.dp else 18.dp).focusRequester(contentFocus).focusRestorer()){
+            if(m.screen!="player")NavigationRail(m,Modifier.focusRequester(railFocus),searchRailFocus,homeRailFocus104,railItemReqs)
+            Column(Modifier.weight(1f).fillMaxHeight().padding(if(m.screen in listOf("player","detail"))0.dp else 18.dp).onFocusChanged{rightAreaFocused=it.hasFocus}.focusRequester(contentFocus).focusRestorer().focusProperties{onExit={if(requestedFocusDirection==androidx.compose.ui.focus.FocusDirection.Down)cancelFocusChange()}}.focusGroup()){
                 Box(Modifier.weight(1f)){
                 pages.SaveableStateProvider("${m.screen}|${if(m.screen=="detail")m.detail?.key else if(m.screen=="credits")m.creditPage055?.id else ""}"){
                     when(m.screen){
@@ -101,6 +113,7 @@ internal val LocalSearchRailFocus=staticCompositionLocalOf<FocusRequester?>{null
 
         if(m.notice.isNotEmpty()&&m.screen!="player")Text(m.notice,color=LocalCinema.current.text,fontSize=14.sp,modifier=Modifier.align(Alignment.TopEnd).padding(20.dp).widthIn(max=400.dp).background(LocalCinema.current.raised).padding(12.dp))
         if(m.screen!="player")NotificationGuideDialog102(m)
+        if(m.screen!="player")StartupUpdateDialog104(m)
     }}
 }
 

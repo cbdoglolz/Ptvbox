@@ -11,16 +11,16 @@ class Version101Test {
         val card=source("src/main/java/com/cbdog/ptvbox/EpisodeCard054.kt")
         val seasons=source("src/main/java/com/cbdog/ptvbox/SeasonEpisodes040.kt")
         assertTrue(card.contains("selected:Boolean=false"))
-        assertTrue(card.contains("if(active)m.play(w,\"第%02d集\".format(ep.number))else onFocused(ep)"))
+        assertTrue(card.contains("else if(active){")&&card.contains("m.play(w,\"第%02d集\".format(ep.number))")&&card.contains("}else onFocused(ep)"))
         assertTrue(seasons.contains("selected=episodeInteracted&&focusedEpisode?.number==episode.number"))
     }
 
     @Test fun detailSimilarRecommendationsUseFiveColumns(){
         val detail=source("src/main/java/com/cbdog/ptvbox/CinemaDetail040.kt")
-        assertTrue(detail.contains("related.chunked(5)"))
-        assertTrue(detail.contains("repeat(5-row.size)"))
+        assertTrue(detail.contains("NativePosterWall104("))
+        assertTrue(detail.contains("columns=5"))
         assertTrue(detail.contains("一行五部"))
-        assertFalse(detail.contains("related.chunked(6)"))
+        assertFalse(detail.contains("columns=6"))
     }
 
     @Test fun netflixHidesTop250AndFallsBackFromTop250(){
@@ -174,7 +174,7 @@ class Version101Test {
         assertFalse(chrome.contains("\$audio / \$subtitle / \$danmaku"))
         assertFalse(player.contains("m::toggleFavorite"))
         assertTrue(player.contains("compactSummary"))
-        assertTrue(live.contains("m.sites.liveDetail054(entry)"))
+        assertTrue(live.contains("m.sites.liveDetail054(entry"))
     }
 
     @Test fun lruSpaceCacheAndTmdbEpisodeFallbackAndLiveLoading(){

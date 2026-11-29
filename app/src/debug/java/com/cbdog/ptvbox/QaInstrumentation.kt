@@ -64,6 +64,12 @@ class QaInstrumentation:Instrumentation(){
             activity=launch053()
             runOnMainSync{model=ViewModelProvider(activity as MainActivity)[PtvModel::class.java];model!!.player.volume=0f}
             val m=model!!;runOnMainSync{result.put("audioMuted",m.player.volume==0f)}
+            if(args.getString("mode")=="player105"){
+                val data=PlayerQa105.run(this,m,activity as MainActivity);val out=Bundle();out.putString("result",data.toString());finish(Activity.RESULT_OK,out);return
+            }
+            if(args.getString("mode") in listOf("experience104","experience104nav")){
+                val data=ExperienceQa104.run(this,m,activity as MainActivity,args.getString("mode")=="experience104");File(targetContext.getExternalFilesDir(null),"qa104-experience.json").writeText(data.toString(2));val out=Bundle();out.putString("result",data.toString());finish(Activity.RESULT_OK,out);return
+            }
             if(args.getString("mode") in listOf("ui103","network103","mapping103","transport103","search103","related103","searchRemote103","relatedUi103")){
                 val oldIncognito=m.config.incognito
                 try{runOnMainSync{m.config.set("incognito",true)};val data=when(args.getString("mode")){"relatedUi103"->SearchQa103.relatedUi(this,m,activity as MainActivity);"searchRemote103"->SearchQa103.remote(this,m);"search103"->SearchQa103.search(this,m,activity as MainActivity);"related103"->SearchQa103.related(this,m);"ui103"->FeaturesQa103.ui(this,m,activity as MainActivity);"network103"->runBlocking{FeaturesQa103.network(this@QaInstrumentation,m,activity as MainActivity)};"transport103"->runBlocking{FeaturesQa103.transport(this@QaInstrumentation,m)};else->runBlocking{FeaturesQa103.mapping(m)}};File(targetContext.getExternalFilesDir(null),"qa103-${args.getString("mode")}.json").writeText(data.toString(2));val out=Bundle();out.putString("result",data.toString());finish(Activity.RESULT_OK,out);return}
