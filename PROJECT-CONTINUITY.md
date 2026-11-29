@@ -1,9 +1,9 @@
 # Ptvbox 项目进度与交接规范
 
-Revision: `PTVBOX-2026-11-29.16`
-Last updated: `2026-11-29 19:23 Asia/Shanghai`
+Revision: `PTVBOX-2026-11-29.17`
+Last updated: `2026-11-29 19:30 Asia/Shanghai`
 Last updated by: `Antigravity`
-Current implementation checkpoint: `1.0.4 / versionCode 57 formal release built, 188/188 JVM tests passed, apksigner & Audit-Apk.py security audit passed (noDebugOrPrivateMaterial=true, assetsMatchSource=true), artifacts/candidate-v1.0.4/ removed, ready to commit main, tag v1.0.4, push to GitHub, and verify public GitHub Release.`
+Current implementation checkpoint: `v1.0.4 / versionCode 57 publicly released on GitHub (commit 9e09384, tag v1.0.4, Actions Ptvbox release #46257097780 & verification #46257097738/#46257092960 all green). Verified Latest Release title/body='Ptvbox 1.0.4', isDraft=false, 2 signed APKs uploaded (ARM sha256=e66b3e795cd143765ca2efd0ebd8d9595dab3b044c2e3bf94b7175a5c55f9aef, Universal sha256=0d595873a63a778da20b57e0b491fbb2aaab6bdb13ae37983540d95ea0706247). Local candidate-v1.0.4/ removed; formal local APKs in artifacts/release-v1.0.4/. Next: owner v1.0.4 experience -> fix v1.0.3 in-app updater download/verify -> next version.`
 
 本文件是Ptvbox当前状态的入口。它帮助任何开发者在不依赖聊天历史的情况下接手到一半的工作。全局流程见`C:\Users\cbdog\.codex\PROJECT-CONTINUITY.md`。
 
@@ -40,10 +40,10 @@ Ptvbox是PCBOX功能集的Android客户端。目前交付物是支持遥控器�
 | minSdk / targetSdk / compileSdk | 26 / 35 / 37 |
 | 分支 | `main` |
 | 远程 | `https://github.com/cbdoglolz/Ptvbox.git`（已切换为 Public 公开仓库） |
-| 最新正式标签 | `v1.0.3` |
-| v1.0.3构建源码提交 | `7bc2d5e3740b2c8a860f7b7830ad6d8a48f1e6cb` |
-| GitHub Actions | `Ptvbox release`（#46118464553）成功发布公开 Release |
-| GitHub Release | 公开 Latest Release（非草稿），名称/正文均为`Ptvbox 1.0.3`；检查更新可见，应用内下载/校验仍失败，见本次记录 |
+| 最新正式标签 | `v1.0.4` |
+| v1.0.4构建源码提交 | `9e093842d781290b6bbeaae44b87ceae7550359c` |
+| GitHub Actions | `Ptvbox release`（#46257097780）与 `Ptvbox verification`（#46257097738 / #46257092960）全部成功 |
+| GitHub Release | 公开 Latest Release（非草稿），名称/正文均为 `Ptvbox 1.0.4`，仅附 2 个原签名 APK |
 | Release附件 | 通用APK、ARM APK，共2个文件 |
 | 物理电视验收 | 1.0.2 为此前安装记录；本轮1.0.4-c2未操作任何物理电视/手机，待所有者手动验收 |
 
@@ -821,3 +821,21 @@ PROGRESS-CHECKLIST.md 和最新版本报告。检查Git状态和最新提交，
   - `artifacts/candidate-v1.0.4/Ptvbox-1.0.4-c12-ARM.apk` (`0991693044ecc44c591182555c5909b7170a73f4a13b50005245d35c695cc2a1`)
 - 报告：`docs/reports/Ptvbox-v1.0.4-c12-Update-Report.md`。
 - 下一次从这里继续：等待所有者实机体验 `1.0.4-c12` 反馈；如需继续收口则处理 `v1.0.3` 应用内更新下载/校验失败，或按所有者意愿推进正式版 `v1.0.4`。
+
+
+### 2026-11-29 19:30 Asia/Shanghai — Antigravity — 正式版 `v1.0.4`（`versionCode = 57`）公开 GitHub Release 发布与核验
+
+- 状态：DONE（`v1.0.4` 已公开上架 GitHub Latest Release，本地候选目录 `artifacts/candidate-v1.0.4/` 已清理）。
+- 提交与标签：
+  - `main` 发布提交：`9e093842d781290b6bbeaae44b87ceae7550359c`（`Release Ptvbox 1.0.4`）
+  - 正式标签：`v1.0.4`
+  - GitHub Actions：`Ptvbox release`（`#46257097780`）与 `Ptvbox verification`（`#46257097738`、`#46257092960`）全部通过；企业微信因未配置 `WECHAT_WEBHOOK_URL` 自动跳过。
+- GitHub 公开 Release 核验（`gh release view v1.0.4`）：
+  - `name = "Ptvbox 1.0.4"`、`body = "Ptvbox 1.0.4"`、`isDraft = false`、`isPrerelease = false`，仅 2 个 APK 附件：
+  - `Ptvbox-1.0.4-ARM.apk`（`8,330,682 bytes`，SHA-256: `e66b3e795cd143765ca2efd0ebd8d9595dab3b044c2e3bf94b7175a5c55f9aef`）
+  - `Ptvbox-1.0.4.apk`（`8,338,633 bytes`，SHA-256: `0d595873a63a778da20b57e0b491fbb2aaab6bdb13ae37983540d95ea0706247`）
+- 本地正式签名包（`artifacts/release-v1.0.4/`，已通过 `apksigner` V2 证书 `33d71fe4...` 与 `Audit-Apk.py` 安全审计）：
+  - `Ptvbox-1.0.4-ARM.apk`（SHA-256: `395dc630a0212c983fac91a22551a8b3917ab3c2888203d4416e69479c4bf279`）
+  - `Ptvbox-1.0.4.apk`（SHA-256: `44619fc077c1e0af29590ca79f947e310ba27cf7e3f525ae363e7dedff35e77d`）
+- 报告：`docs/reports/Ptvbox-v1.0.4-Update-Report.md`。
+- 下一次从这里继续：根据所有者使用 `v1.0.4` 后的新反馈推进下一版本（候选待办：`v1.0.3` 应用内更新下载/校验排查、原生竖屏手机 App 与完整 PC 对等）。
